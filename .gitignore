@@ -10,3 +10,10 @@ npm-debug.*
 *.orig.*
 web-build/
 .DS_Store
+
+# Temporary / local-only artifacts (not part of project source)
+gh
+gh_2.54.0_linux_amd64/
+ForBien_live.apk
+.gitignore.backup
+patch_*.js

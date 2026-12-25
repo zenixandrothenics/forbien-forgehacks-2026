@@ -10,6 +10,32 @@ import {
   GATEWAY_TYPES,
   GATEWAY_STATES,
 } from '../lib/emergencyGatewayManager';
+import {
+  CATEGORY_LABELS,
+  EMERGENCY_CATEGORIES,
+  RECOMMENDED_MODELS,
+  MODEL_STATES,
+  getModelStatus,
+  subscribeModelStatus,
+  autoLoadSavedModel,
+  scanLocalModels,
+  importLocalModelFromPicker,
+  downloadRecommendedModel,
+  loadLocalModel,
+  unloadModel,
+  deleteLocalModel,
+} from '../lib/forbienAI';
+import {
+  ensureTriageForMessages,
+  reanalyzeMessageWithAI,
+  confirmAIClassification,
+  correctAIClassification,
+  updateProcessingStatus,
+  removeTriageRecord,
+  getTriageSummaryStats,
+  PROCESSING_STATUSES,
+  PROCESSING_STATUS_LABELS,
+} from '../lib/hqTriageStore';
 
 const LEVELS = [
   { id: 'district', label: 'District HQ', sub: 'Local tactical command · local mesh priority' },
@@ -52,6 +78,18 @@ export function EmergencyHQ({ navigation }) {
   const [provisionError, setProvisionError] = useState('');
   const [showProvisionModal, setShowProvisionModal] = useState(false);
   const [hqAuthStatus, setHqAuthStatus] = useState({ isHQ: false, provisioned: false });
+
+  // On-device AI triage state
+  const [triageRecords, setTriageRecords] = useState({});
+  const [aiModel, setAiModel] = useState(getModelStatus());
+  const [aiBusyId, setAiBusyId] = useState(null);
+  const [bulkAnalyzing, setBulkAnalyzing] = useState(false);
+  const [correctingId, setCorrectingId] = useState(null);
+  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [operatorNotes, setOperatorNotes] = useState({});
+  const [modelBusy, setModelBusy] = useState(false);
+  const [modelProgress, setModelProgress] = useState(0);
+  const [localModels, setLocalModels] = useState([]);
 
   const isHQ = nodeRole === 'HQ';
 
@@ -124,6 +162,30 @@ export function EmergencyHQ({ navigation }) {
     });
     return unsub;
   }, [isHQ, peripheralSupported]);
+
+  // Subscribe to on-device AI model status changes
+  useEffect(() => {
+    const unsub = subscribeModelStatus((snapshot) => setAiModel(snapshot));
+    return unsub;
+  }, []);
+
+  // Build/refresh AI triage records whenever the HQ inbox changes
+  useEffect(() => {
+    if (!isHQ) return undefined;
+    let cancelled = false;
+    (async () => {
+      const records = await ensureTriageForMessages(hqReceivedMessages);
+      if (!cancelled) setTriageRecords({ ...records });
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isHQ, hqReceivedMessages]);
+
+  // NOTE: Per reliability fix, model loading is not auto-triggered when entering
+// a screen. Operator-initiated actions (Download, Import, Load) are the only
+// way to change model state. Scanning local models is still performed.
+// Auto-loading was removed to prevent simultaneous/init races and system freezes.
 
   const handleSelectRole = async (targetRole) => {
     setProvisionError('');
@@ -242,7 +304,145 @@ export function EmergencyHQ({ navigation }) {
       const updatedMessages = hqReceivedMessages.filter((m) => m.id !== alertId);
       setHqReceivedMessages(updatedMessages);
       await mesh.saveHQReceivedMessages(updatedMessages);
+      // Drop the associated (advisory-only) AI triage record
+      await removeTriageRecord(alertId);
+      setTriageRecords((prev) => {
+        const next = { ...prev };
+        delete next[alertId];
+        return next;
+      });
     }
+  };
+
+  const handleReanalyze = async (alert) => {
+    setAiBusyId(alert.id);
+    try {
+      const rec = await reanalyzeMessageWithAI(alert, hqReceivedMessages);
+      if (rec) setTriageRecords((prev) => ({ ...prev, [alert.id]: rec }));
+    } finally {
+      setAiBusyId(null);
+    }
+  };
+
+  const handleConfirm = async (alertId) => {
+    const rec = await confirmAIClassification(alertId, operatorNotes[alertId]);
+    if (rec) setTriageRecords((prev) => ({ ...prev, [alertId]: rec }));
+  };
+
+  const handleCorrect = async (alertId, category) => {
+    const rec = await correctAIClassification(alertId, category, operatorNotes[alertId]);
+    if (rec) {
+      setTriageRecords((prev) => ({ ...prev, [alertId]: rec }));
+      setCorrectingId(null);
+    }
+  };
+
+  const handleProcessingStatus = async (alertId, nextStatus) => {
+    const rec = await updateProcessingStatus(alertId, nextStatus, operatorNotes[alertId]);
+    if (rec) setTriageRecords((prev) => ({ ...prev, [alertId]: rec }));
+  };
+
+  const handleReanalyzeFallbackMessages = async () => {
+    setBulkAnalyzing(true);
+    try {
+      for (const alert of hqReceivedMessages) {
+        const rec = triageRecords[alert.id];
+        if (!rec || rec.analysis?.analysisSource !== 'local_llm') {
+          const updated = await reanalyzeMessageWithAI(alert, hqReceivedMessages);
+          if (updated) setTriageRecords((prev) => ({ ...prev, [alert.id]: updated }));
+        }
+      }
+    } finally {
+      setBulkAnalyzing(false);
+    }
+  };
+
+  const triageStats = useMemo(
+    () => getTriageSummaryStats(hqReceivedMessages, triageRecords),
+    [hqReceivedMessages, triageRecords]
+  );
+
+  const filteredHQMessages = useMemo(() => {
+    if (statusFilter === 'ALL') return hqReceivedMessages;
+    return hqReceivedMessages.filter((msg) => {
+      const st = triageRecords[msg.id]?.processingStatus || PROCESSING_STATUSES.NEW;
+      return st === statusFilter;
+    });
+  }, [hqReceivedMessages, triageRecords, statusFilter]);
+
+  const handleDownloadModel = async (spec) => {
+    setModelBusy(true);
+    setModelProgress(0);
+    try {
+      const downloadRes = await downloadRecommendedModel(spec, (pct) => setModelProgress(pct));
+      if (!downloadRes.ok) {
+        Alert.alert('Download Failed', downloadRes.error || 'Unknown error');
+        return;
+      }
+      // Scan for any local models after download completes.
+      const models = await scanLocalModels();
+      setLocalModels(models);
+      // Attempt to load the freshly downloaded model; surface errors,
+      // never display a "Model Ready" success message when loading fails.
+      const loadRes = await loadLocalModel(downloadRes.model.uri);
+      if (loadRes.ok) {
+        Alert.alert('Model Ready', `${spec.name} downloaded and loaded for offline AI triage.`);
+      } else {
+        Alert.alert('Load Failed', loadRes.error || 'Failed to initialize the downloaded model');
+      }
+    } catch (err) {
+      Alert.alert('Download Error', err.message || 'Unknown error during download');
+    } finally {
+      setModelBusy(false);
+      setModelProgress(0);
+    }
+  };
+
+  const handleImportModel = async () => {
+    setModelBusy(true);
+    try {
+      const res = await importLocalModelFromPicker();
+      if (res.ok) {
+        const models = await scanLocalModels();
+        setLocalModels(models);
+        const loadRes = await loadLocalModel(res.model.uri);
+        if (loadRes.ok) {
+          Alert.alert('Model Loaded', `${res.model.name} is ready for offline AI triage.`);
+        } else {
+          Alert.alert('Load Failed', loadRes.error || 'Failed to initialize the imported model');
+        }
+      } else if (!res.canceled) {
+        Alert.alert('Import Failed', res.error || 'Unknown error');
+      }
+    } catch (err) {
+      Alert.alert('Import Error', err.message || 'Unknown error during import');
+    } finally {
+      setModelBusy(false);
+    }
+  };
+
+  const handleLoadModel = async (uri) => {
+    setModelBusy(true);
+    try {
+      await loadLocalModel(uri);
+    } finally {
+      setModelBusy(false);
+    }
+  };
+
+  const handleDeleteModel = async (uri) => {
+    setModelBusy(true);
+    try {
+      await deleteLocalModel(uri);
+      const models = await scanLocalModels();
+      setLocalModels(models);
+    } finally {
+      setModelBusy(false);
+    }
+  };
+
+  const handleUnloadModel = async () => {
+    await unloadModel();
   };
 
   const handleEmergencyCall = async () => {
@@ -296,7 +496,7 @@ export function EmergencyHQ({ navigation }) {
       GATEWAY_STATES.SMS_NOT_AVAILABLE,
     ];
     
-    if (successStates.includes(state)) return colors.neonGreen;
+    if (successStates.includes(state)) return colors.success;
     if (failureStates.includes(state)) return colors.neonRed;
     return colors.silver;
   };
@@ -310,6 +510,301 @@ export function EmergencyHQ({ navigation }) {
       params: { openGroupId: id },
     });
     navigation.goBack();
+  };
+
+  // AI triage panel for one HQ message. Purely advisory — never dismisses or dispatches.
+  const renderTriagePanel = (alert) => {
+    const rec = triageRecords[alert.id];
+    if (!rec) {
+      return (
+        <View style={styles.aiPanel}>
+          <Text style={styles.aiAnalyzing}>Analyzing message with local AI…</Text>
+        </View>
+      );
+    }
+
+    const a = rec.analysis || {};
+    const ext = a.extracted || {};
+    const conf = a.confirmedFields || {};
+    const dup = a.duplicateAnalysis || {};
+    const isBusy = aiBusyId === alert.id;
+    const verificationStatus = rec.verification?.status || 'SUGGESTED';
+    const verified = verificationStatus !== 'SUGGESTED';
+    const verifiedCatLabel =
+      rec.verification?.finalCategory && CATEGORY_LABELS[rec.verification.finalCategory]
+        ? CATEGORY_LABELS[rec.verification.finalCategory]
+        : null;
+
+    return (
+      <View style={styles.aiPanel}>
+        <View style={styles.aiPanelHead}>
+          <Text style={styles.aiPanelTitle}>AI TRIAGE · SUGGESTION ONLY</Text>
+          <Text style={styles.aiSourceText}>
+            {a.analysisSource === 'local_llm' ? 'ON-DEVICE LLM' : 'OFFLINE FALLBACK'}
+          </Text>
+        </View>
+
+        <Text style={styles.aiSummary}>
+          {a.summary || 'Emergency report received — operator review required.'}
+        </Text>
+
+        {rec.warning ? <Text style={styles.aiWarning}>{rec.warning}</Text> : null}
+
+        <View style={styles.aiMetaRow}>
+          <Text style={styles.aiMetaLabel}>Suggested category</Text>
+          <Text style={styles.aiMetaVal}>{a.categoryLabel || a.category || 'Unknown'}</Text>
+        </View>
+        <View style={styles.aiMetaRow}>
+          <Text style={styles.aiMetaLabel}>Urgency</Text>
+          <Text style={styles.aiMetaVal}>{a.urgency || 'Unknown'}</Text>
+        </View>
+        <View style={styles.aiMetaRow}>
+          <Text style={styles.aiMetaLabel}>Detected language</Text>
+          <Text style={styles.aiMetaVal}>{a.detectedLanguage || 'unknown'}</Text>
+        </View>
+
+        <Text style={styles.aiSectionTitle}>EXTRACTED INFORMATION</Text>
+        <View style={styles.aiMetaRow}>
+          <Text style={styles.aiMetaLabel}>People affected</Text>
+          <Text style={styles.aiMetaVal}>{ext.peopleAffected || 'Not specified'}</Text>
+        </View>
+        <View style={styles.aiMetaRow}>
+          <Text style={styles.aiMetaLabel}>Injured / trapped</Text>
+          <Text style={styles.aiMetaVal}>
+            {ext.injuredOrTrapped === true ? 'Yes' : ext.injuredOrTrapped === false ? 'No' : 'Unknown'}
+          </Text>
+        </View>
+        <View style={styles.aiMetaRow}>
+          <Text style={styles.aiMetaLabel}>Hazards</Text>
+          <Text style={styles.aiMetaVal}>
+            {ext.hazards && ext.hazards.length ? ext.hazards.join(', ') : 'None reported'}
+          </Text>
+        </View>
+        <View style={styles.aiMetaRow}>
+          <Text style={styles.aiMetaLabel}>Requested aid</Text>
+          <Text style={styles.aiMetaVal}>
+            {ext.requestedAid && ext.requestedAid.length ? ext.requestedAid.join(', ') : 'Not specified'}
+          </Text>
+        </View>
+
+        <Text style={styles.aiSectionTitle}>LOCATION REVIEW</Text>
+        {conf.hasGpsCoordinates ? (
+          <Text style={styles.aiLocationOk}>
+            GPS: {Number(conf.latitude).toFixed(5)}, {Number(conf.longitude).toFixed(5)}
+          </Text>
+        ) : (
+          <Text style={styles.aiLocationMissing}>GPS coordinates: Unavailable</Text>
+        )}
+        {conf.hasTextLocationClue ? (
+          <Text style={styles.aiLocationOk}>Text clue: {ext.locationCluesFromText}</Text>
+        ) : (
+          <Text style={styles.aiLocationMissing}>Text location clue: None</Text>
+        )}
+
+        {dup.isPotentialDuplicate ? (
+          <View style={styles.aiDupBox}>
+            <Text style={styles.aiDupTitle}>POSSIBLE DUPLICATE REPORT</Text>
+            <Text style={styles.aiDupText}>{dup.reason}</Text>
+            <Text style={styles.aiDupHint}>Not dismissed — operator must decide.</Text>
+          </View>
+        ) : null}
+
+        {a.missingFields && a.missingFields.length ? (
+          <Text style={styles.aiMissing}>Missing info: {a.missingFields.join(', ')}</Text>
+        ) : null}
+
+        <View style={styles.aiMetaRow}>
+          <Text style={styles.aiMetaLabel}>Operator verification</Text>
+          <Text style={[styles.aiMetaVal, { color: verified ? colors.success : '#FFA500' }]}>
+            {verificationStatus}
+            {verifiedCatLabel ? ` · ${verifiedCatLabel}` : ''}
+          </Text>
+        </View>
+
+        {rec.verification?.operatorNote ? (
+          <View style={styles.aiMetaRow}>
+            <Text style={styles.aiMetaLabel}>Operator note</Text>
+            <Text style={styles.aiMetaVal}>{rec.verification.operatorNote}</Text>
+          </View>
+        ) : null}
+
+        <TextInput
+          style={styles.aiNoteInput}
+          value={
+            operatorNotes[alert.id] !== undefined
+              ? operatorNotes[alert.id]
+              : rec.verification?.operatorNote || ''
+          }
+          onChangeText={(txt) =>
+            setOperatorNotes((prev) => ({ ...prev, [alert.id]: txt }))
+          }
+          placeholder="Optional HQ operator note (dispatch unit, verified details)..."
+          placeholderTextColor={colors.silverDim}
+        />
+
+        {!verified && correctingId !== alert.id ? (
+          <View style={styles.aiBtnRow}>
+            <Pressable style={styles.aiConfirmBtn} onPress={() => handleConfirm(alert.id)}>
+              <Text style={styles.aiConfirmText}>CONFIRM SUGGESTION</Text>
+            </Pressable>
+            <Pressable style={styles.aiCorrectBtn} onPress={() => setCorrectingId(alert.id)}>
+              <Text style={styles.aiCorrectText}>CORRECT</Text>
+            </Pressable>
+          </View>
+        ) : verified && correctingId !== alert.id ? (
+          <Pressable style={styles.aiEditVerifiedBtn} onPress={() => setCorrectingId(alert.id)}>
+            <Text style={styles.aiEditVerifiedText}>Change verified category</Text>
+          </Pressable>
+        ) : null}
+
+        {correctingId === alert.id ? (
+          <View style={styles.aiCorrectBox}>
+            <Text style={styles.aiCorrectHead}>Select the correct category:</Text>
+            <View style={styles.aiChipsWrap}>
+              {EMERGENCY_CATEGORIES.map((cat) => (
+                <Pressable key={cat} style={styles.aiChip} onPress={() => handleCorrect(alert.id, cat)}>
+                  <Text style={styles.aiChipText}>{CATEGORY_LABELS[cat] || cat}</Text>
+                </Pressable>
+              ))}
+            </View>
+            <Pressable style={styles.aiCancelCorrect} onPress={() => setCorrectingId(null)}>
+              <Text style={styles.aiCancelCorrectText}>Cancel</Text>
+            </Pressable>
+          </View>
+        ) : null}
+
+        <Text style={styles.aiSectionTitle}>PROCESSING STATUS</Text>
+        <View style={styles.aiChipsWrap}>
+          {Object.values(PROCESSING_STATUSES).map((st) => (
+            <Pressable
+              key={st}
+              style={[styles.aiStatusChip, rec.processingStatus === st && styles.aiStatusChipOn]}
+              onPress={() => handleProcessingStatus(alert.id, st)}
+            >
+              <Text
+                style={[
+                  styles.aiStatusChipText,
+                  rec.processingStatus === st && styles.aiStatusChipTextOn,
+                ]}
+              >
+                {PROCESSING_STATUS_LABELS[st] || st}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+
+        <Pressable
+          style={styles.aiReanalyzeBtn}
+          onPress={() => handleReanalyze(alert)}
+          disabled={isBusy}
+        >
+          <Text style={styles.aiReanalyzeText}>
+            {isBusy ? 'Re-analyzing…' : 'Re-run local AI analysis'}
+          </Text>
+        </Pressable>
+
+        <Text style={styles.aiDisclaimer}>
+          AI output is advisory only. The original message is preserved. AI cannot dismiss this report
+          or make dispatch decisions.
+        </Text>
+      </View>
+    );
+  };
+
+  // Local GGUF model manager — download / import / load / unload for offline inference.
+  const renderModelManager = () => {
+    const stateColor =
+      aiModel.state === MODEL_STATES.READY
+        ? colors.success
+        : aiModel.state === MODEL_STATES.ERROR
+        ? colors.neonRed
+        : aiModel.state === MODEL_STATES.UNAVAILABLE
+        ? colors.warning
+        : colors.silverDim;
+
+    return (
+      <View style={styles.modelCard}>
+        <Text style={styles.modelTitle}>LOCAL AI MODEL · 100% OFFLINE</Text>
+
+        <View style={styles.aiMetaRow}>
+          <Text style={styles.aiMetaLabel}>Runtime</Text>
+          <Text style={styles.aiMetaVal}>
+            {aiModel.runtimeAvailable ? 'llama.cpp (on-device)' : 'Unavailable on this device'}
+          </Text>
+        </View>
+        <View style={styles.aiMetaRow}>
+          <Text style={styles.aiMetaLabel}>Model state</Text>
+          <Text style={[styles.aiMetaVal, { color: stateColor }]}>
+            {aiModel.state}
+            {aiModel.modelName ? ` · ${aiModel.modelName}` : ''}
+          </Text>
+        </View>
+        {aiModel.state === MODEL_STATES.LOADING ? (
+          <Text style={styles.aiMetaVal}>Loading… {Math.round(aiModel.loadProgress || 0)}%</Text>
+        ) : null}
+        {aiModel.lastError ? (
+          <Text style={styles.aiLocationMissing}>{aiModel.lastError}</Text>
+        ) : null}
+
+        {localModels.length > 0 ? (
+          <View style={styles.modelSection}>
+            <Text style={styles.aiSectionTitle}>INSTALLED MODELS</Text>
+            {localModels.map((m) => (
+              <View key={m.uri} style={styles.modelRow}>
+                <Text style={styles.modelRowText} numberOfLines={1}>
+                  {m.name} · {(m.sizeBytes / (1024 * 1024)).toFixed(0)} MB
+                </Text>
+                <View style={styles.modelRowBtns}>
+                  <Pressable style={styles.modelMiniBtn} onPress={() => handleLoadModel(m.uri)} disabled={modelBusy}>
+                    <Text style={styles.modelMiniBtnText}>Load</Text>
+                  </Pressable>
+                  <Pressable style={styles.modelMiniBtn} onPress={() => handleDeleteModel(m.uri)} disabled={modelBusy}>
+                    <Text style={styles.modelMiniBtnText}>Delete</Text>
+                  </Pressable>
+                </View>
+              </View>
+            ))}
+          </View>
+        ) : null}
+
+        <Text style={styles.aiSectionTitle}>DOWNLOAD RECOMMENDED</Text>
+        {RECOMMENDED_MODELS.map((spec) => (
+          <View key={spec.id} style={styles.modelRow}>
+            <View style={styles.modelRowInfo}>
+              <Text style={styles.modelRowText}>{spec.name}</Text>
+              <Text style={styles.modelRowSub}>
+                {spec.sizeLabel} · {spec.multilingual ? spec.languages : 'English-focused'}
+              </Text>
+            </View>
+            <Pressable style={styles.modelMiniBtn} onPress={() => handleDownloadModel(spec)} disabled={modelBusy}>
+              <Text style={styles.modelMiniBtnText}>Download</Text>
+            </Pressable>
+          </View>
+        ))}
+
+        {modelBusy && modelProgress > 0 ? (
+          <Text style={styles.aiMetaVal}>Downloading… {modelProgress}%</Text>
+        ) : null}
+
+        <View style={styles.aiBtnRow}>
+          <Pressable style={styles.aiConfirmBtn} onPress={handleImportModel} disabled={modelBusy}>
+            <Text style={styles.aiConfirmText}>IMPORT .GGUF FILE</Text>
+          </Pressable>
+          <Pressable
+            style={styles.aiCorrectBtn}
+            onPress={handleUnloadModel}
+            disabled={modelBusy || aiModel.state !== MODEL_STATES.READY}
+          >
+            <Text style={styles.aiCorrectText}>UNLOAD</Text>
+          </Pressable>
+        </View>
+
+        <Text style={styles.aiDisclaimer}>
+          Models run fully offline. Verify licence and size before downloading. If no model is loaded,
+          ForBien uses its built-in multilingual rule fallback so triage always works.
+        </Text>
+      </View>
+    );
   };
 
   return (
@@ -450,6 +945,7 @@ export function EmergencyHQ({ navigation }) {
         )}
 
         {/* HQ COMMAND ALERTS DASHBOARD */}
+        {isHQ ? renderModelManager() : null}
         {isHQ ? (
           <View style={styles.hqDashboard}>
             <View style={styles.hqStatusRow}>
@@ -482,6 +978,44 @@ export function EmergencyHQ({ navigation }) {
             </View>
 
             <Text style={styles.dashboardTitle}>🚨 HQ EMERGENCY INBOX ({hqReceivedMessages.length})</Text>
+
+            {hqReceivedMessages.length > 0 && (
+              <View style={styles.filterSection}>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterScroll}>
+                  {[
+                    { key: 'ALL', label: `All (${triageStats.total})` },
+                    { key: PROCESSING_STATUSES.NEW, label: `New (${triageStats.unreviewed})` },
+                    { key: PROCESSING_STATUSES.ACKNOWLEDGED, label: `Ack (${triageStats.acknowledged})` },
+                    { key: PROCESSING_STATUSES.DISPATCHED, label: `Dispatched (${triageStats.dispatched})` },
+                    { key: PROCESSING_STATUSES.RESOLVED, label: `Resolved (${triageStats.resolved})` },
+                  ].map((tab) => (
+                    <Pressable
+                      key={tab.key}
+                      onPress={() => setStatusFilter(tab.key)}
+                      style={[styles.filterChip, statusFilter === tab.key && styles.filterChipOn]}
+                    >
+                      <Text style={[styles.filterChipText, statusFilter === tab.key && styles.filterChipTextOn]}>
+                        {tab.label}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </ScrollView>
+                {aiModel.state === MODEL_STATES.READY && triageStats.fallbackAnalyzed > 0 ? (
+                  <Pressable
+                    onPress={handleReanalyzeFallbackMessages}
+                    disabled={bulkAnalyzing}
+                    style={styles.bulkReanalyzeBtn}
+                  >
+                    <Text style={styles.bulkReanalyzeText}>
+                      {bulkAnalyzing
+                        ? 'Re-analyzing with Local LLM…'
+                        : `Re-analyze ${triageStats.fallbackAnalyzed} fallback report(s) with Local LLM`}
+                    </Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            )}
+
             {hqReceivedMessages.length === 0 ? (
               <View style={styles.emptyAlerts}>
                 <Text style={styles.emptyAlertsText}>NO EMERGENCY MESSAGES RECEIVED</Text>
@@ -489,8 +1023,15 @@ export function EmergencyHQ({ navigation }) {
                   Listening on physical BLE mesh for incoming packets targeted to FORBIEN-HQ-01...
                 </Text>
               </View>
+            ) : filteredHQMessages.length === 0 ? (
+              <View style={styles.emptyAlerts}>
+                <Text style={styles.emptyAlertsText}>NO MESSAGES IN THIS STATUS</Text>
+                <Text style={styles.emptyAlertsSub}>
+                  Switch filter above to view all {hqReceivedMessages.length} emergency report(s).
+                </Text>
+              </View>
             ) : (
-              hqReceivedMessages.map((alert) => (
+              filteredHQMessages.map((alert) => (
                 <View key={alert.id} style={styles.alertCard}>
                   <Text style={styles.alertHeader}>EMERGENCY</Text>
                   
@@ -540,6 +1081,8 @@ export function EmergencyHQ({ navigation }) {
                       </View>
                     )}
                   </View>
+
+                  {renderTriagePanel(alert)}
 
                   <Pressable
                     onPress={() => handleClearAlert(alert.id)}
@@ -854,7 +1397,7 @@ const styles = StyleSheet.create({
     marginTop: 12,
     paddingVertical: 14,
     borderRadius: 10,
-    backgroundColor: colors.neonGreen,
+    backgroundColor: colors.success,
     alignItems: 'center',
   },
   callBtnText: { color: colors.bgDeep, fontWeight: '900', letterSpacing: 1, fontSize: 13 },
@@ -865,4 +1408,184 @@ const styles = StyleSheet.create({
     borderTopColor: colors.border,
   },
   gatewayStatusText: { color: colors.silverDim, fontSize: 11, marginTop: 2 },
+  // On-device AI triage panel
+  aiPanel: {
+    marginTop: 12,
+    padding: 14,
+    borderRadius: 12,
+    backgroundColor: 'rgba(0, 180, 255, 0.06)',
+    borderWidth: 1,
+    borderColor: 'rgba(0, 180, 255, 0.35)',
+  },
+  aiAnalyzing: { color: colors.silverDim, fontSize: 12, fontStyle: 'italic' },
+  aiPanelHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
+  aiPanelTitle: { color: '#2EC5FF', fontSize: 11, fontWeight: '900', letterSpacing: 1, flexShrink: 1 },
+  aiSourceText: { color: colors.silverDim, fontSize: 9, fontWeight: '800', letterSpacing: 1 },
+  aiSummary: { color: colors.silver, fontSize: 13, lineHeight: 19, marginBottom: 10 },
+  aiWarning: { color: '#FFA500', fontSize: 11, marginBottom: 8 },
+  aiSectionTitle: { color: colors.silverDim, fontSize: 10, fontWeight: '800', letterSpacing: 1, marginTop: 10, marginBottom: 4 },
+  aiMetaRow: { flexDirection: 'row', justifyContent: 'space-between', marginVertical: 2 },
+  aiMetaLabel: { color: colors.silverDim, fontSize: 12, fontWeight: '600', flexShrink: 1, marginRight: 8 },
+  aiMetaVal: { color: colors.silver, fontSize: 12, fontWeight: '700', flexShrink: 1, textAlign: 'right' },
+  aiLocationOk: { color: colors.success, fontSize: 12, fontWeight: '700', marginVertical: 2 },
+  aiLocationMissing: { color: colors.silverDim, fontSize: 12, marginVertical: 2 },
+  aiDupBox: {
+    marginTop: 10,
+    padding: 10,
+    borderRadius: 8,
+    backgroundColor: 'rgba(255, 165, 0, 0.12)',
+    borderWidth: 1,
+    borderColor: '#FFA500',
+  },
+  aiDupTitle: { color: '#FFA500', fontSize: 11, fontWeight: '900', letterSpacing: 1 },
+  aiDupText: { color: colors.silver, fontSize: 12, marginTop: 4 },
+  aiDupHint: { color: colors.silverDim, fontSize: 11, marginTop: 4, fontStyle: 'italic' },
+  aiMissing: { color: '#FFA500', fontSize: 11, marginTop: 8 },
+  aiNoteInput: {
+    marginTop: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 8,
+    backgroundColor: colors.bgDeep,
+    borderWidth: 1,
+    borderColor: colors.border,
+    color: colors.silver,
+    fontSize: 12,
+  },
+  aiEditVerifiedBtn: {
+    marginTop: 8,
+    paddingVertical: 7,
+    alignItems: 'center',
+  },
+  aiEditVerifiedText: { color: colors.silverDim, fontSize: 11, fontWeight: '700', textDecorationLine: 'underline' },
+  filterSection: { marginBottom: 12 },
+  filterScroll: { flexDirection: 'row' },
+  filterChip: {
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.bgPanel,
+    marginRight: 6,
+  },
+  filterChipOn: { borderColor: colors.neonRed, backgroundColor: 'rgba(255, 0, 51, 0.18)' },
+  filterChipText: { color: colors.silverDim, fontSize: 11, fontWeight: '700' },
+  filterChipTextOn: { color: colors.silver, fontWeight: '900' },
+  bulkReanalyzeBtn: {
+    marginTop: 8,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#2EC5FF',
+    backgroundColor: 'rgba(0, 180, 255, 0.12)',
+    alignItems: 'center',
+  },
+  bulkReanalyzeText: { color: '#2EC5FF', fontSize: 11, fontWeight: '800' },
+  aiBtnRow: { flexDirection: 'row', marginTop: 12 },
+  aiConfirmBtn: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 8,
+    backgroundColor: 'rgba(34, 197, 94, 0.15)',
+    borderWidth: 1,
+    borderColor: colors.success,
+    alignItems: 'center',
+    marginRight: 6,
+  },
+  aiConfirmText: { color: colors.success, fontWeight: '900', fontSize: 11, letterSpacing: 1 },
+  aiCorrectBtn: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 8,
+    backgroundColor: colors.bgCard,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    marginLeft: 6,
+  },
+  aiCorrectText: { color: colors.silver, fontWeight: '900', fontSize: 11, letterSpacing: 1 },
+  aiCorrectBox: {
+    marginTop: 12,
+    padding: 10,
+    borderRadius: 8,
+    backgroundColor: colors.bgDeep,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  aiCorrectHead: { color: colors.silverDim, fontSize: 11, fontWeight: '700', marginBottom: 8 },
+  aiChipsWrap: { flexDirection: 'row', flexWrap: 'wrap' },
+  aiChip: {
+    paddingVertical: 7,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.bgCard,
+    marginRight: 6,
+    marginBottom: 6,
+  },
+  aiChipText: { color: colors.silver, fontSize: 11, fontWeight: '700' },
+  aiCancelCorrect: { paddingVertical: 6, alignItems: 'center', marginTop: 2 },
+  aiCancelCorrectText: { color: colors.silverDim, fontSize: 11, fontWeight: '700' },
+  aiStatusChip: {
+    paddingVertical: 7,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.bgCard,
+    marginRight: 6,
+    marginBottom: 6,
+  },
+  aiStatusChipOn: { borderColor: colors.neonRed, backgroundColor: 'rgba(255, 0, 51, 0.2)' },
+  aiStatusChipText: { color: colors.silverDim, fontSize: 11, fontWeight: '700' },
+  aiStatusChipTextOn: { color: colors.neonRed, fontWeight: '900' },
+  aiReanalyzeBtn: {
+    marginTop: 10,
+    paddingVertical: 10,
+    borderRadius: 8,
+    backgroundColor: 'rgba(0, 180, 255, 0.15)',
+    borderWidth: 1,
+    borderColor: '#2EC5FF',
+    alignItems: 'center',
+  },
+  aiReanalyzeText: { color: '#2EC5FF', fontWeight: '900', fontSize: 11, letterSpacing: 1 },
+  aiDisclaimer: { color: colors.silverDim, fontSize: 10, lineHeight: 15, marginTop: 10, fontStyle: 'italic' },
+  // Local AI model manager
+  modelCard: {
+    marginHorizontal: 16,
+    marginBottom: 16,
+    padding: 14,
+    borderRadius: 14,
+    backgroundColor: colors.bgPanel,
+    borderWidth: 1,
+    borderColor: 'rgba(0, 180, 255, 0.35)',
+  },
+  modelTitle: { color: '#2EC5FF', fontSize: 12, fontWeight: '900', letterSpacing: 1, marginBottom: 8 },
+  modelSection: { marginTop: 8 },
+  modelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 8,
+    paddingVertical: 6,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  modelRowInfo: { flex: 1, marginRight: 8 },
+  modelRowText: { color: colors.silver, fontSize: 12, fontWeight: '700', flexShrink: 1 },
+  modelRowSub: { color: colors.silverDim, fontSize: 10, marginTop: 2 },
+  modelRowBtns: { flexDirection: 'row' },
+  modelMiniBtn: {
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.bgCard,
+    marginLeft: 6,
+  },
+  modelMiniBtnText: { color: colors.silver, fontSize: 11, fontWeight: '800' },
 });

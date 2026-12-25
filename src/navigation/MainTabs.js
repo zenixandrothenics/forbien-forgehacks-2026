@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { HomeScreen } from '../screens/HomeScreen';
 import { OfflineMeshChat } from '../screens/OfflineMeshChat';
 import { ChatScreen } from '../screens/ChatScreen';
+import { ForBienAIScreen } from '../screens/ForBienAIScreen';
 import { BuzzleFooter } from '../components/BuzzleFooter';
 import { colors } from '../theme/colors';
 
@@ -41,6 +42,11 @@ export function MainTabs() {
           name="Chat"
           component={ChatScreen}
           options={{ tabBarLabel: 'Offline Messages' }}
+        />
+        <Tab.Screen
+          name="ForBienAI"
+          component={ForBienAIScreen}
+          options={{ tabBarLabel: 'ForBien AI' }}
         />
       </Tab.Navigator>
       <BuzzleFooter />
