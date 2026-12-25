@@ -2,7 +2,6 @@
 
 > Offline Bluetooth mesh emergency communication — exchange emergency messages when internet and cellular connectivity are unavailable.
 
-[![Licence: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/licence-PolyForm%20Noncommercial%201.0.0-5a189a)](./LICENSE)
 [![Built with Expo & React Native](https://img.shields.io/badge/built_with-Expo%20%2B%20React%20Native-000020?logo=expo)](https://expo.dev)
 [![Android](https://img.shields.io/badge/platform-Android-4285F4?logo=android)](https://developer.android.com)
 [![Release v1.0.0](https://img.shields.io/badge/release-v1.0.0-2ea443)](https://github.com/zenixandrothenics/forbien-network/releases/tag/v1.0.0)
@@ -20,7 +19,7 @@ ForBien is an emergency-communication Android application that lets nearby devic
 - [Limitations](#limitations)
 - [Roadmap](#roadmap)
 - [Contributing](#contributing)
-- [Licence and attribution](#licence-and-attribution)
+- [Copyright and attribution](#copyright-and-attribution)
 - [Disclaimer](#disclaimer)
 - [Credits and contact](#credits-and-contact)
 
@@ -228,40 +227,26 @@ The following are identified future improvements and are **not** currently imple
 
 ## Contributing
 
-ForBien is developed in the open, but it is **not** a commercial or permissively licensed project. All contributions and reuse are governed by the [PolyForm Noncommercial License 1.0.0](./LICENSE).
+ForBien is developed in the open. All rights are reserved by the copyright holder.
 
 Ways to contribute:
 - Inspect the source under `src/`, `android/`, and `forbien-hq-web/` and report bugs or unexpected behaviour.
 - Suggest improvements through issues or pull requests.
 - Improve documentation (this README, `ARCHITECTURE.md`, deployment guides).
 
-**Licence restriction:** because the project is licensed under PolyForm Noncommercial 1.0.0, contributions and forks may not be used for commercial purposes under this licence, and redistribution must include the licence terms and required notices. Do not submit pull requests that assume commercial reuse or relicensing is permitted.
-
-Before contributing, confirm you are comfortable licensing your contributions under the same noncommercial terms, and do not contribute third-party code whose licence conflicts with PolyForm Noncommercial 1.0.0.
+Do not submit pull requests that assume relicensing is permitted, and do not contribute third-party code whose terms conflict with this project's terms.
 
 ---
 
-## Licence and attribution
+## Copyright and attribution
 
-ForBien is licensed under the **PolyForm Noncommercial License 1.0.0**.
+ForBien is copyright © 2026 Swapnanil Dowarah. All rights reserved.
 
-- Official licence text: https://polyformproject.org/licenses/noncommercial/1.0.0
-- Repository: https://github.com/zenixandrothenics/forbien-network
-- Licence file in this repository: [./LICENSE](./LICENSE)
+No public or open-source license is granted for this repository. No permission is granted to copy, modify, distribute, sublicense, or use the software commercially without the prior written authorization of the copyright holder. The software is provided "as is," without warranty of any kind, to the fullest extent permitted by law.
 
-**Plain-language terms:**
+**Project credit:** ForBien was created by Swapnanil Dowarah (https://github.com/zenixandrothenics). The BuzzleMax name remains in historical references and the Android package identifier.
 
-- **Noncommercial use** is permitted only within the licence's terms (including personal use and use by qualifying noncommercial organisations such as charities, educational institutions, public safety/health organisations, and government institutions).
-- **Modification and redistribution** are permitted only within the licence's terms, and anyone receiving the software must also receive the licence terms or their URL, plus any required-notice lines.
-- **Commercial use is not granted** under this licence and requires separate authorization from the rights holder where applicable.
-- The **copyright holder retains all rights not granted** by the licence.
-- This licence does not provide patent defence if you assert patent claims against the software, and the software is provided "as is" without warranty.
-
-You must follow the complete licence terms, including its applicable notice and redistribution requirements. The complete, unmodified licence text is in [LICENSE](./LICENSE).
-
-**Project credit (separate from the licence's enforceable terms):** ForBien was created by Swapnanil Dowarah (https://github.com/zenixandrothenics). The BuzzleMax name remains in historical references and the Android package identifier; this credit request is a community courtesy and is not an enforceable term of the PolyForm licence.
-
-Third-party dependencies in `node_modules` are subject to their own licences and are **not** covered by this LICENSE.
+Third-party dependencies in `node_modules` are subject to their own licences and are **not** covered by this notice. Required copyright notices and attributions for those dependencies are retained in their respective packages.
 
 ---
 
