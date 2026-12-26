@@ -2,174 +2,779 @@
 <html lang="en">
 
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ForBien - Tactical Mesh Communication</title>
-    <link rel="stylesheet" href="styles.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="ForBien is an offline-capable Bluetooth Low Energy (BLE) emergency mesh communication Android application with encrypted multi-hop relay, GPS attachment, store-and-forward queuing, and optional local AI triage assistance.">
+  <meta name="theme-color" content="#050914">
+  <title>ForBien — Offline Emergency Mesh Communication</title>
+  <link rel="stylesheet" href="styles.css">
 </head>
 
 <body>
+  <!-- Navigation -->
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a href="#home" class="brand" aria-label="ForBien Home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M5 12.55a11 11 0 0 1 14.08 0"></path>
+            <path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path>
+            <path d="M12 2v3"></path>
+          </svg>
+        </span>
+        <span class="brand-wordmark">ForBien <span>Mesh</span></span>
+      </a>
+
+      <nav aria-label="Primary navigation">
+        <ul class="nav-links" id="navLinks">
+          <li><a href="#home">Home</a></li>
+          <li><a href="#features">Features</a></li>
+          <li><a href="#how-it-works">How It Works</a></li>
+          <li><a href="#forbien-ai">ForBien AI</a></li>
+          <li><a href="#technology">Technology</a></li>
+          <li><a href="#download">Download</a></li>
+          <li><a href="#faq">FAQ</a></li>
+          <li><a href="https://github.com/zenixandrothenics/forbien-forgehacks-2026" target="_blank" rel="noopener noreferrer">GitHub</a></li>
+        </ul>
+      </nav>
+
+      <div class="nav-actions">
+        <a href="#download" class="nav-cta">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          Install APK
+        </a>
+        <button type="button" class="nav-toggle" id="navToggle" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="navLinks">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="4" y1="7" x2="20" y2="7"></line>
+            <line x1="4" y1="12" x2="20" y2="12"></line>
+            <line x1="4" y1="17" x2="20" y2="17"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main>
     <!-- Hero Section -->
-    <section class="hero">
-        <div class="container">
-            <div class="hero-content">
-                <h1 class="hero-title">ForBien</h1>
-                <p class="hero-subtitle">Pure Offline Emergency Mesh Communication</p>
-                <p class="hero-creator">Created by Swapnanil Dowarah</p>
-                <p class="hero-description">Zero internet. Zero servers. Zero cloud dependencies. Communicate off-grid using direct physical Bluetooth Low Energy (BLE) multi-hop mesh networking when cell towers are down.</p>
-                <a href="https://github.com/zenixandrothenics/forbien-network/releases/latest/download/ForBien.apk" class="cta-button" style="background: linear-gradient(135deg, #10b981, #059669);" download>Install ForBien</a>
-            </div>
-            <div class="hero-visual">
-                <div class="mesh-network-animation">
-                    <div class="node"></div>
-                    <div class="node"></div>
-                    <div class="node"></div>
-                    <div class="node"></div>
-                    <div class="node"></div>
-                </div>
-            </div>
+    <section id="home" class="hero">
+      <div class="container hero-grid">
+        <div>
+          <div class="hero-badge">
+            <span class="hero-badge-dot" aria-hidden="true"></span>
+            Forge Hacks 2026 · Android BLE Mesh
+          </div>
+          <h1 class="hero-title">Emergency communication when networks fail.</h1>
+          <p class="hero-description">
+            ForBien is an offline-capable Android application that lets nearby compatible devices exchange encrypted SOS and emergency messages over Bluetooth Low Energy (BLE) multi-hop mesh networking — with store-and-forward queuing, GPS coordinates when available, and optional local AI triage assistance.
+          </p>
+          <div class="hero-actions">
+            <a href="#download" class="btn btn-primary">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+              Download ForBien
+            </a>
+            <a href="#features" class="btn btn-secondary">Explore Features</a>
+          </div>
+          <div class="hero-meta">
+            <span class="hero-meta-item"><strong>Platform:</strong> Android 7.0+ (arm64-v8a)</span>
+            <span class="hero-meta-item"><strong>Version:</strong> v1.0.1 (build 2)</span>
+            <span class="hero-meta-item"><strong>Transport:</strong> BLE GATT Mesh</span>
+          </div>
         </div>
+
+        <!-- Application Interface Representation -->
+        <div class="hero-visual" aria-label="Visual representation of the ForBien Android application">
+          <div class="device-frame">
+            <div class="device-notch" aria-hidden="true"></div>
+            <div class="device-screen">
+              <div class="device-status-bar">
+                <span>ForBien v1.0.1</span>
+                <span class="status-pill">BLE READY</span>
+              </div>
+
+              <div class="device-sos-card">
+                <div class="device-sos-label">Tactical SOS Console</div>
+                <div class="device-sos-btn" aria-hidden="true">SOS</div>
+                <p class="device-sos-sub">Encrypts payload with AES-256-GCM &amp; queues for BLE relay</p>
+              </div>
+
+              <div class="device-telemetry">
+                <div class="telemetry-row">
+                  <span class="telemetry-key">Mesh Role</span>
+                  <span class="telemetry-val ble">Central + Peripheral</span>
+                </div>
+                <div class="telemetry-row">
+                  <span class="telemetry-key">Hop Limit (TTL)</span>
+                  <span class="telemetry-val">maxHops = 5</span>
+                </div>
+                <div class="telemetry-row">
+                  <span class="telemetry-key">Encryption</span>
+                  <span class="telemetry-val signal">AES-256-GCM</span>
+                </div>
+                <div class="telemetry-row">
+                  <span class="telemetry-key">HQ Auth</span>
+                  <span class="telemetry-val">Ed25519 Signed</span>
+                </div>
+                <div class="telemetry-row">
+                  <span class="telemetry-key">ForBien AI</span>
+                  <span class="telemetry-val">Rule Fallback / GGUF</span>
+                </div>
+              </div>
+
+              <div class="device-tabs" aria-hidden="true">
+                <span class="active">SOS</span>
+                <span>Mesh</span>
+                <span>Messages</span>
+                <span>AI</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
     </section>
 
-    <!-- Tactical Architecture Section -->
-    <section class="architecture">
-        <div class="container">
-            <h2 class="section-title">Tactical Mesh Architecture</h2>
-            <p class="section-subtitle">100% Offline Device-to-Device Emergency Network</p>
-
-            <div class="architecture-grid">
-                <div class="architecture-card mode-2" style="max-width: 600px; margin: 0 auto;">
-                    <div class="card-icon">
-                        <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                            stroke-width="2">
-                            <path d="M5 12.55a11 11 0 0 1 14.08 0"></path>
-                            <path d="M1.42 9a16 16 0 0 1 21.16 0"></path>
-                            <path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path>
-                            <line x1="12" y1="20" x2="12.01" y2="20"></line>
-                        </svg>
-                    </div>
-                    <h3 class="card-title">Tactical BLE Mesh Engine</h3>
-                    <p class="card-subtitle">Autonomous Offline Routing</p>
-                    <ul class="feature-list">
-                        <li>Direct device-to-device GATT Central & Peripheral communication</li>
-                        <li>Zero internet or cellular network dependence</li>
-                        <li>Multi-hop emergency message propagation with finite TTL</li>
-                        <li>MTU packet fragmentation and automatic packet reassembly</li>
-                        <li>Duplicate message protection and local state cache</li>
-                        <li>Local AES-GCM payload encryption</li>
-                    </ul>
-                    <div class="mode-badge">Pure Offline Mesh</div>
-                </div>
-            </div>
+    <!-- About ForBien -->
+    <section id="about" class="section section-alt">
+      <div class="container about-grid">
+        <div class="about-prose">
+          <div class="section-eyebrow emergency">The Problem</div>
+          <h2 class="section-title">When cell towers go dark, nearby devices can still communicate.</h2>
+          <p>
+            During severe weather, earthquakes, infrastructure outages, or remote-area emergencies, cellular networks and internet access are often degraded or completely unavailable. People in the same area may still hold powered smartphones within Bluetooth range of one another, yet ordinary messaging apps stop working without a server.
+          </p>
+          <p>
+            ForBien addresses this gap by turning compatible Android phones into a local, store-and-forward Bluetooth Low Energy (BLE) relay network. Emergency messages are encrypted on the sender's device, split into MTU-safe fragments, stored locally while waiting for a peer, and relayed hop by hop toward an intended recipient or a provisioned Headquarters (HQ) node.
+          </p>
         </div>
+
+        <div>
+          <div class="disclaimer-box">
+            <h3>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                <line x1="12" y1="9" x2="12" y2="13"></line>
+                <line x1="12" y1="17" x2="12.01" y2="17"></line>
+              </svg>
+              Supplementary Tool Notice
+            </h3>
+            <p>
+              ForBien is a supplementary emergency-communication tool. It does <strong>not</strong> replace official emergency services (such as 112, 911, or 999) and does not guarantee message delivery. Delivery depends on nearby compatible devices, Bluetooth permissions, physical range, battery state, and Android OS constraints.
+            </p>
+          </div>
+
+          <div class="scope-list">
+            <div class="scope-card">
+              <h4>Multi-Gateway Options</h4>
+              <p>Alongside BLE mesh, the app provides Android SMS handoff and emergency dialer integration when cellular service is available.</p>
+            </div>
+            <div class="scope-card">
+              <h4>No Cloud Required for Mesh</h4>
+              <p>Core device-to-device messaging runs locally without internet access. Supabase sync applies only to the optional HQ web dashboard when online.</p>
+            </div>
+          </div>
+        </div>
+      </div>
     </section>
 
-    <!-- Installation Guide Section -->
-    <section class="installation" style="padding: 60px 0; background: rgba(255, 255, 255, 0.02); border-top: 1px solid rgba(255, 255, 255, 0.05); border-bottom: 1px solid rgba(255, 255, 255, 0.05);">
-        <div class="container">
-            <h2 class="section-title">Quick Installation Guide</h2>
-            <p class="section-subtitle">Get ForBien running on your Android device in 7 simple steps</p>
-            <div class="install-steps" style="max-width: 700px; margin: 30px auto 0; text-align: left;">
-                <ol style="color: #cbd5e1; font-size: 1.05rem; line-height: 2;">
-                    <li><strong>Download ForBien APK</strong>: Tap the "Install ForBien" button above to obtain the latest APK file (<code style="color:#10b981;">ForBien.apk</code>).</li>
-                    <li><strong>Open Downloaded File</strong>: Open <code style="color:#60a5fa;">ForBien.apk</code> from your browser downloads or file manager.</li>
-                    <li><strong>Allow Installation</strong>: If prompted by Android, grant permission to install apps from external sources.</li>
-                    <li><strong>Install ForBien</strong>: Tap <em>Install</em> to complete app setup.</li>
-                    <li><strong>Launch App</strong>: Open ForBien directly from your home screen or app drawer.</li>
-                    <li><strong>Grant Permissions</strong>: Accept requested Bluetooth and Location (GPS) hardware permissions.</li>
-                    <li><strong>Begin Offline Mesh Communication</strong>: You are ready! Test BLE mesh emergency message delivery with nearby ForBien devices.</li>
-                </ol>
-            </div>
+    <!-- Features Section -->
+    <section id="features" class="section">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-eyebrow">Capabilities</div>
+          <h2 class="section-title">Implemented &amp; Verified Features</h2>
+          <p class="section-subtitle">
+            Every capability listed below reflects code present in this repository. Actual wireless range, background operation, and delivery speed depend on device hardware, permissions, proximity, and Android OS behavior.
+          </p>
         </div>
+
+        <div class="features-grid">
+          <article class="feature-card">
+            <div class="feature-icon emergency" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="12" y1="8" x2="12" y2="12"></line>
+                <line x1="12" y1="16" x2="12.01" y2="16"></line>
+              </svg>
+            </div>
+            <h3>Offline Emergency Messaging</h3>
+            <p>Compose and transmit structured SOS and emergency text packets with priority and timestamps without internet or cellular connectivity.</p>
+            <span class="feature-tag">src/screens/EmergencyMessageScreen.js</span>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="6.5 6.5 17.5 17.5 12 23 12 1 17.5 6.5 6.5 17.5"></polyline>
+              </svg>
+            </div>
+            <h3>BLE Mesh Communication</h3>
+            <p>Dual GATT Central scanning (<code>react-native-ble-plx</code>) and native Android Peripheral advertising (<code>BleGattServerModule.java</code>) for multi-hop relay.</p>
+            <span class="feature-tag">src/api/meshLogic.js</span>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="7" height="7"></rect>
+                <rect x="14" y="3" width="7" height="7"></rect>
+                <rect x="14" y="14" width="7" height="7"></rect>
+                <rect x="3" y="14" width="7" height="7"></rect>
+              </svg>
+            </div>
+            <h3>Fragmentation &amp; Reassembly</h3>
+            <p>Splits encrypted packets into MTU-safe chunks for BLE characteristic transmission and reassembles them automatically on the receiving device.</p>
+            <span class="feature-tag">src/lib/crypto.js · test-mtu</span>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon signal" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="17 8 12 3 7 8"></polyline>
+                <line x1="12" y1="3" x2="12" y2="15"></line>
+              </svg>
+            </div>
+            <h3>Store-and-Forward Queue</h3>
+            <p>Persists outbound packets locally in AsyncStorage and deduplicates repeated message IDs so alerts can wait for a relay peer and survive app restarts.</p>
+            <span class="feature-tag">maxHops = 5 · deduplication cache</span>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon signal" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+              </svg>
+            </div>
+            <h3>Encrypted Transport &amp; HQ Auth</h3>
+            <p>AES-256-GCM payload encryption with per-packet IVs and authenticated associated data. Legacy XOR packets are rejected. HQ nodes use Ed25519 handshakes.</p>
+            <span class="feature-tag">AES-256-GCM · @noble/ed25519</span>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                <circle cx="12" cy="10" r="3"></circle>
+              </svg>
+            </div>
+            <h3>GPS Location Attachment</h3>
+            <p>Captures device latitude and longitude via <code>expo-location</code> when GPS permission and signal are available, attaching coordinates to SOS packets.</p>
+            <span class="feature-tag">expo-location · optional per packet</span>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon amber" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2a4 4 0 0 1 4 4v2a4 4 0 0 1-8 0V6a4 4 0 0 1 4-4z"></path>
+                <path d="M16 14H8a4 4 0 0 0-4 4v2h16v-2a4 4 0 0 0-4-4z"></path>
+              </svg>
+            </div>
+            <h3>Local AI-Assisted Analysis</h3>
+            <p>Integrates <code>llama.rn</code> for optional on-device GGUF model triage alongside a built-in multilingual rule-based fallback. Outputs are suggestions for human review.</p>
+            <span class="feature-tag">src/lib/forbienAI.js</span>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon emergency" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+                <line x1="8" y1="21" x2="16" y2="21"></line>
+                <line x1="12" y1="17" x2="12" y2="21"></line>
+              </svg>
+            </div>
+            <h3>Emergency HQ Review Interface</h3>
+            <p>Includes an on-device HQ screen (<code>EmergencyHQ</code>) and a companion web dashboard (<code>forbien-hq-web</code>) for reviewing messages, maps, and incidents.</p>
+            <span class="feature-tag">EmergencyHQ.js · forbien-hq-web/</span>
+          </article>
+        </div>
+      </div>
     </section>
 
-    <!-- App Hardware Permissions Section -->
-    <section class="permissions">
-        <div class="container">
-            <h2 class="section-title">App Hardware Permissions</h2>
-            <p class="section-subtitle">Why ForBien requires specific hardware access</p>
-
-            <div class="permissions-grid">
-                <div class="permission-card">
-                    <div class="permission-icon bluetooth">
-                        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                            stroke-width="2">
-                            <path d="M7 7l10 10-5 5V2l5 5L7 17"></path>
-                        </svg>
-                    </div>
-                    <h3 class="permission-title">Bluetooth Access</h3>
-                    <p class="permission-description">Required for BLE mesh networking. Enables direct device-to-device
-                        communication and message hopping between nearby devices without internet infrastructure.</p>
-                </div>
-
-                <div class="permission-card">
-                    <div class="permission-icon location">
-                        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                            stroke-width="2">
-                            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
-                            <circle cx="12" cy="10" r="3"></circle>
-                        </svg>
-                    </div>
-                    <h3 class="permission-title">Location Access</h3>
-                    <p class="permission-description">Necessary for BLE scanning on Android. Used to discover nearby
-                        mesh network participants and optimize routing paths based on device proximity.</p>
-                </div>
-
-                <div class="permission-card">
-                    <div class="permission-icon background">
-                        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                            stroke-width="2">
-                            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
-                            <line x1="9" y1="9" x2="15" y2="15"></line>
-                            <line x1="15" y1="9" x2="9" y2="15"></line>
-                        </svg>
-                    </div>
-                    <h3 class="permission-title">Background Scanning</h3>
-                    <p class="permission-description">Essential for maintaining mesh network connectivity while the app
-                        runs in the background. Ensures continuous message routing and network participation.</p>
-                </div>
-            </div>
+    <!-- How It Works -->
+    <section id="how-it-works" class="section section-alt">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-eyebrow signal">Architecture Flow</div>
+          <h2 class="section-title">How ForBien Relays Emergency Messages</h2>
+          <p class="section-subtitle">
+            Messages move opportunistically across nearby compatible devices running ForBien until they reach the intended recipient or an authorized HQ node.
+          </p>
         </div>
+
+        <div class="flow-wrapper" aria-label="Message relay architecture flow diagram">
+          <div class="flow-track">
+            <div class="flow-step">
+              <span class="flow-step-num">STEP 01</span>
+              <h3>User</h3>
+              <p>Person triggers SOS or drafts an emergency report on Android.</p>
+            </div>
+
+            <div class="flow-arrow" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+                <polyline points="12 5 19 12 12 19"></polyline>
+              </svg>
+            </div>
+
+            <div class="flow-step">
+              <span class="flow-step-num">STEP 02</span>
+              <h3>Emergency Message</h3>
+              <p>GPS (if available) &amp; timestamp added, encrypted with AES-256-GCM, and queued locally.</p>
+            </div>
+
+            <div class="flow-arrow" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+                <polyline points="12 5 19 12 12 19"></polyline>
+              </svg>
+            </div>
+
+            <div class="flow-step">
+              <span class="flow-step-num">STEP 03</span>
+              <h3>Nearby Devices</h3>
+              <p>BLE discovery connects to compatible ForBien peers over GATT service UUID.</p>
+            </div>
+
+            <div class="flow-arrow" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+                <polyline points="12 5 19 12 12 19"></polyline>
+              </svg>
+            </div>
+
+            <div class="flow-step">
+              <span class="flow-step-num">STEP 04</span>
+              <h3>Multi-Hop Relay</h3>
+              <p>MTU-safe fragments forward between peers up to <code>maxHops = 5</code> with deduplication.</p>
+            </div>
+
+            <div class="flow-arrow" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+                <polyline points="12 5 19 12 12 19"></polyline>
+              </svg>
+            </div>
+
+            <div class="flow-step highlight">
+              <span class="flow-step-num">STEP 05</span>
+              <h3>Recipient / HQ</h3>
+              <p>Reassembled, verified, and queued for human review on-device or in HQ dashboard.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="flow-notes">
+          <div class="flow-note">
+            <h4>Device Compatibility</h4>
+            <p>BLE mesh requires nearby Android devices with ForBien installed and BLE peripheral/central support.</p>
+          </div>
+          <div class="flow-note">
+            <h4>Permissions &amp; Proximity</h4>
+            <p>Android requires Bluetooth and Location permissions for BLE scanning. Range varies with walls, terrain, and interference.</p>
+          </div>
+          <div class="flow-note">
+            <h4>Online Backhaul Is Optional</h4>
+            <p>The HQ web dashboard (<code>forbien-hq-web</code>) uses Supabase when internet connectivity is configured and reachable.</p>
+          </div>
+        </div>
+      </div>
     </section>
 
-    <!-- Intellectual Property Section -->
-    <section class="ip-section">
-        <div class="container">
-            <div class="ip-card">
-                <div class="ip-icon">
-                    <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-                        <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-                    </svg>
-                </div>
-                <h2 class="ip-title">Intellectual Property & Ownership</h2>
-                <div class="ip-content">
-                    <p class="ip-text">
-                        <strong>ForBien</strong> is a proprietary venture with full ownership of all custom offline
-                        protocols, mesh networking algorithms, and application architecture.
-                    </p>
-                    <p class="ip-text">
-                        Our tactical BLE mesh hop network technology is protected by local device-to-device encryption
-                        keys, ensuring secure communication and intellectual property protection. All proprietary
-                        protocols remain the exclusive property of our venture.
-                    </p>
-                    <div class="ip-badges">
-                        <span class="ip-badge">Proprietary Technology</span>
-                        <span class="ip-badge">Encrypted Protocols</span>
-                        <span class="ip-badge">Venture Owned</span>
-                    </div>
-                </div>
-            </div>
+    <!-- ForBien AI Section -->
+    <section id="forbien-ai" class="section">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-eyebrow">Human-in-the-Loop Triage</div>
+          <h2 class="section-title">ForBien AI: Local Analysis with Safe Fallback</h2>
+          <p class="section-subtitle">
+            ForBien ships without a bundled AI model to keep the APK practical and give operators full control. It runs a deterministic rule-based fallback immediately offline and supports optional on-device GGUF models through <code>llama.rn</code>.
+          </p>
         </div>
+
+        <div class="ai-grid">
+          <div class="ai-panel">
+            <div class="ai-panel-header">
+              <h3>Optional Local LLM (GGUF)</h3>
+              <span class="badge badge-ble">User-Provided Model</span>
+            </div>
+            <p>
+              When an operator downloads a recommended model or imports a <code>.gguf</code> file on supported 64-bit ARM64 Android hardware, ForBien loads it locally with <code>llama.rn</code> (<code>llama.cpp</code>) for offline inference.
+            </p>
+            <ul class="check-list">
+              <li>Emergency category classification (8 defined categories)</li>
+              <li>Urgency suggestion (CRITICAL, HIGH, MEDIUM, LOW)</li>
+              <li>Structured information extraction &amp; message summarization</li>
+              <li>Multilingual analysis when using a multilingual model (e.g., Qwen2.5-0.5B)</li>
+              <li>Original message text and metadata preserved verbatim</li>
+            </ul>
+          </div>
+
+          <div class="ai-panel">
+            <div class="ai-panel-header">
+              <h3>Rule-Based Fallback Engine</h3>
+              <span class="badge badge-signal">Active by Default</span>
+            </div>
+            <p>
+              When no GGUF model is loaded, or when hardware/runtime limits prevent local LLM loading, <code>analyzeEmergencyMessage()</code> automatically uses the built-in deterministic heuristic engine offline.
+            </p>
+            <ul class="check-list signal">
+              <li>Zero model download required — works right after install</li>
+              <li>Multilingual regex patterns (EN, ES, HI, FR, ZH, AR, Hindi-Latin)</li>
+              <li>Distinguishes missing fields (e.g., absent GPS) from confirmed details</li>
+              <li>Never invents coordinates or emergency facts</li>
+              <li>Marks every output as an unverified suggestion</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="ai-safety-banner" role="note">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0; margin-top: 2px;" aria-hidden="true">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+          </svg>
+          <p>
+            <strong>Safety &amp; Verification Note:</strong> AI outputs are <strong>suggestions for human operators, not independent emergency decisions</strong>. ForBien never discards an emergency message based on AI output. While the <code>llama.rn</code> ARM64 native libraries are compiled into the APK, actual on-device LLM inference depends on available phone RAM and requires physical-device testing.
+          </p>
+        </div>
+
+        <div class="models-table-wrap">
+          <table class="models-table" aria-label="Recommended optional GGUF models configured in ForBien">
+            <thead>
+              <tr>
+                <th>Model (Optional Download / Import)</th>
+                <th>Approx. Size</th>
+                <th>Language Scope</th>
+                <th>Recommended Hardware</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Qwen2.5-0.5B-Instruct (Q4_K_M)</td>
+                <td>~491 MB</td>
+                <td>Multilingual (29+ languages)</td>
+                <td>4 GB+ RAM ARM64 Android</td>
+              </tr>
+              <tr>
+                <td>SmolLM2-360M-Instruct (Q4_K_M)</td>
+                <td>~258 MB</td>
+                <td>Primarily English</td>
+                <td>Mid-range ARM64 Android</td>
+              </tr>
+              <tr>
+                <td>SmolLM2-135M-Instruct (Q4_K_M)</td>
+                <td>~105 MB</td>
+                <td>Primarily English</td>
+                <td>Constrained hardware</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
     </section>
 
-    <!-- Footer -->
-    <footer class="footer">
-        <div class="container">
-            <p class="footer-text">&copy; 2026 ForBien. All rights reserved.</p>
-            <p class="footer-text">Created by Swapnanil Dowarah</p>
+    <!-- Technology Stack -->
+    <section id="technology" class="section section-alt">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-eyebrow">Engineering</div>
+          <h2 class="section-title">Technology Stack</h2>
+          <p class="section-subtitle">
+            Built with React Native, Expo, custom native Android Bluetooth GATT server code, authenticated encryption, and a separate React web dashboard for HQ operations.
+          </p>
         </div>
-    </footer>
+
+        <div class="tech-grid">
+          <div class="tech-card">
+            <h3>Android Application</h3>
+            <ul class="tech-list">
+              <li><strong>React Native 0.81.5 &amp; React 19.1</strong><span>Expo SDK ~54.0.35 (arm64-v8a target)</span></li>
+              <li><strong>Bluetooth Low Energy</strong><span><code>react-native-ble-plx</code> + native Java <code>BleGattServerModule</code></span></li>
+              <li><strong>Navigation &amp; State</strong><span>React Navigation 7, React Context, AsyncStorage</span></li>
+              <li><strong>Device Services</strong><span><code>expo-location</code>, <code>expo-network</code>, <code>expo-file-system</code>, <code>expo-document-picker</code></span></li>
+            </ul>
+          </div>
+
+          <div class="tech-card">
+            <h3>Security &amp; Local AI</h3>
+            <ul class="tech-list">
+              <li><strong>Payload Encryption</strong><span>AES-256-GCM with per-packet IV &amp; AAD (<code>src/lib/crypto.js</code>)</span></li>
+              <li><strong>HQ Authentication</strong><span><code>@noble/ed25519</code> &amp; <code>@noble/hashes</code> signed handshake</span></li>
+              <li><strong>Message Compression</strong><span>Dictionary-based SOS payload compression (<code>compression.js</code>)</span></li>
+              <li><strong>On-Device AI Runtime</strong><span><code>llama.rn ^0.13.0</code> (prebuilt ARM64 <code>librnllama*.so</code>) + JS heuristic fallback</span></li>
+            </ul>
+          </div>
+
+          <div class="tech-card">
+            <h3>HQ Web Dashboard &amp; Hosting</h3>
+            <ul class="tech-list">
+              <li><strong>Web Dashboard</strong><span><code>forbien-hq-web</code>: Vite 5, React 18, React Router 6, Tailwind CSS</span></li>
+              <li><strong>Backend Schema</strong><span>Supabase JS client &amp; SQL schema (when configured)</span></li>
+              <li><strong>Mapping</strong><span>Leaflet &amp; <code>react-leaflet</code></span></li>
+              <li><strong>Public Site</strong><span>Static HTML/CSS deployed via GitHub Pages (<code>forbien.site</code>)</span></li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="protocol-bar" aria-label="Public BLE protocol identifiers">
+          <div>
+            <div class="protocol-item-label">BLE Mesh Service UUID</div>
+            <div class="protocol-item-value">6E400001-B5A3-F393-E0A9-E50E24DCCA9E</div>
+          </div>
+          <div>
+            <div class="protocol-item-label">BLE Characteristic UUID</div>
+            <div class="protocol-item-value">6E400002-B5A3-F393-E0A9-E50E24DCCA9E</div>
+          </div>
+          <div>
+            <div class="protocol-item-label">Provisioned HQ Node ID</div>
+            <div class="protocol-item-value">FORBIEN-HQ-01</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Download Section -->
+    <section id="download" class="section">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-eyebrow signal">Android Release</div>
+          <h2 class="section-title">Download ForBien</h2>
+          <p class="section-subtitle">
+            Install the latest freshly built ARM64 Android APK directly. No GGUF AI model is bundled inside the installer.
+          </p>
+        </div>
+
+        <div class="download-grid">
+          <div class="download-card">
+            <div class="download-card-top">
+              <div>
+                <h3>ForBien for Android</h3>
+                <p class="download-card-sub">Package: <code>com.buzzlemax.forbien</code> · Min Android 7.0 (API 24)</p>
+              </div>
+              <span class="badge badge-signal">v1.0.1 · Build 2</span>
+            </div>
+
+            <div class="download-cta-row">
+              <a href="https://github.com/zenixandrothenics/forbien-forgehacks-2026/releases/download/v1.0.1/ForBien-v1.0.1-arm64-v8a.apk" class="btn btn-primary" download>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="7 10 12 15 17 10"></polyline>
+                  <line x1="12" y1="15" x2="12" y2="3"></line>
+                </svg>
+                Download APK (150.7 MB)
+              </a>
+              <a href="https://github.com/zenixandrothenics/forbien-forgehacks-2026/releases/tag/v1.0.1" class="btn btn-ghost" target="_blank" rel="noopener noreferrer">
+                Release Notes
+              </a>
+            </div>
+
+            <div class="download-meta-grid">
+              <div class="meta-box">
+                <div class="meta-label">Version</div>
+                <div class="meta-value">1.0.1 (versionCode 2)</div>
+              </div>
+              <div class="meta-box">
+                <div class="meta-label">File Size</div>
+                <div class="meta-value">150.7 MB (158,050,194 bytes)</div>
+              </div>
+              <div class="meta-box">
+                <div class="meta-label">Architecture</div>
+                <div class="meta-value">arm64-v8a (64-bit Android)</div>
+              </div>
+              <div class="meta-box">
+                <div class="meta-label">Build Date</div>
+                <div class="meta-value">December 25, 2026</div>
+              </div>
+            </div>
+
+            <div class="checksum-box">
+              <div class="checksum-header">
+                <span class="meta-label">SHA-256 Checksum</span>
+                <button type="button" class="copy-btn" id="copyHashBtn" data-hash="874ab86a61b32a0e31869a825757829e0020ef018f3c20108c4092567cc580c3">Copy</button>
+              </div>
+              <div class="checksum-hash" id="apkHash">874ab86a61b32a0e31869a825757829e0020ef018f3c20108c4092567cc580c3</div>
+            </div>
+
+            <p class="play-notice">
+              <strong>Distribution Notice:</strong> ForBien is <strong>not</strong> distributed through the Google Play Store. It is provided directly as a signed debug-key APK via GitHub Releases for hackathon evaluation and testing. Verify the SHA-256 checksum above before installing.
+            </p>
+          </div>
+
+          <div class="install-panel">
+            <h3>Installation Steps</h3>
+            <ol class="install-steps">
+              <li>Download <code>ForBien-v1.0.1-arm64-v8a.apk</code> to your Android phone using the button on the left.</li>
+              <li>Open the downloaded file from your browser's Downloads notification or your File Manager app.</li>
+              <li>When prompted by Android, enable <em>Install unknown apps</em> for your browser or file manager.</li>
+              <li>Tap <strong>Install</strong> and wait for installation to complete, then tap <strong>Open</strong>.</li>
+              <li>Grant the requested <strong>Bluetooth</strong> (Scan, Connect, Advertise) and <strong>Location</strong> permissions so BLE mesh discovery can operate.</li>
+              <li>To test optional local LLM triage, open the <strong>ForBien AI</strong> tab and download or import a <code>.gguf</code> model file.</li>
+            </ol>
+
+            <div class="trouble-box">
+              <h4>Troubleshooting</h4>
+              <ul>
+                <li><strong>"App not installed" / architecture error:</strong> This build targets 64-bit <code>arm64-v8a</code> devices only. Older 32-bit phones and x86 emulators are not supported.</li>
+                <li><strong>Google Play Protect prompt:</strong> Because the APK is sideloaded and not on Google Play, Play Protect may show an unrecognized-app warning. Confirm the SHA-256 matches before choosing to install.</li>
+                <li><strong>Updating from an older build:</strong> If you previously installed a ForBien build signed with a different key, uninstall it first before installing v1.0.1.</li>
+                <li><strong>No nearby peers found:</strong> Ensure Bluetooth and Location services are enabled on both devices, keep screens active while testing, and verify permissions in App Settings.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ Section -->
+    <section id="faq" class="section section-alt">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-eyebrow">Questions</div>
+          <h2 class="section-title">Frequently Asked Questions</h2>
+        </div>
+
+        <div class="faq-list">
+          <details class="faq-item" open>
+            <summary>What is ForBien?</summary>
+            <div class="faq-answer">
+              ForBien is an emergency-communication Android application built for Forge Hacks 2026. It uses Bluetooth Low Energy (BLE) mesh networking so nearby compatible devices can exchange encrypted SOS and emergency messages when internet and cellular infrastructure are unavailable.
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>Does it work offline?</summary>
+            <div class="faq-answer">
+              Yes. Core BLE mesh messaging, AES-256-GCM encryption, store-and-forward queuing, and rule-based AI triage work without internet or cellular service. Actual message delivery still requires nearby compatible Android devices with ForBien installed and Bluetooth enabled. Online sync to the optional HQ web dashboard requires internet connectivity and a configured Supabase backend.
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>What is ForBien AI?</summary>
+            <div class="faq-answer">
+              ForBien AI is an offline triage-assistance module inside the app. It provides emergency category classification, urgency suggestions, structured extraction, and summarization to assist human operators. It uses a deterministic multilingual rule-based fallback by default and supports optional on-device GGUF models via <code>llama.rn</code>. All outputs are suggestions for human review, never autonomous emergency decisions.
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>Is a local AI model required?</summary>
+            <div class="faq-answer">
+              No. No <code>.gguf</code> model is bundled in the APK. Without a model, ForBien runs its built-in rule-based fallback immediately offline. You can optionally download one of the recommended models or import your own <code>.gguf</code> file from the ForBien AI tab if your device has enough RAM and storage.
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>How do I install the application?</summary>
+            <div class="faq-answer">
+              Download the APK from the <a href="#download" style="color: #6ee7b7; text-decoration: underline;">Download section</a>, open it on your Android device, allow installation from unknown sources when prompted, complete the installation, and grant the Bluetooth and Location permissions when you launch the app. ForBien is not distributed through Google Play.
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>Which Android devices are supported?</summary>
+            <div class="faq-answer">
+              This release targets 64-bit <code>arm64-v8a</code> Android devices running Android 7.0 (API 24) or newer. Because <code>llama.rn</code> ships 64-bit native libraries, 32-bit <code>armeabi-v7a</code> phones and x86/x86_64 emulators are excluded. BLE peripheral advertising support also varies by Android manufacturer and chipset.
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>Does it require Bluetooth and location permissions?</summary>
+            <div class="faq-answer">
+              Yes. Bluetooth permissions (<code>BLUETOOTH_SCAN</code>, <code>BLUETOOTH_CONNECT</code>, and <code>BLUETOOTH_ADVERTISE</code> on Android 12+) are required for BLE mesh communication. Android also requires Location permission for BLE scanning and to attach optional GPS coordinates to outgoing SOS messages.
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <a href="#home" class="brand">
+            <span class="brand-mark" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="3"></circle>
+                <path d="M5 12.55a11 11 0 0 1 14.08 0"></path>
+                <path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path>
+              </svg>
+            </span>
+            <span class="brand-wordmark">ForBien</span>
+          </a>
+          <p>
+            Offline Bluetooth Low Energy emergency mesh communication platform built for Forge Hacks 2026. Supplementary emergency tool — always contact official emergency services whenever reachable.
+          </p>
+        </div>
+
+        <div class="footer-col">
+          <h4>Platform</h4>
+          <ul>
+            <li><a href="#features">Features</a></li>
+            <li><a href="#how-it-works">How It Works</a></li>
+            <li><a href="#forbien-ai">ForBien AI</a></li>
+            <li><a href="#technology">Technology Stack</a></li>
+          </ul>
+        </div>
+
+        <div class="footer-col">
+          <h4>Resources</h4>
+          <ul>
+            <li><a href="#download">Download APK (v1.0.1)</a></li>
+            <li><a href="#faq">FAQ</a></li>
+            <li><a href="https://github.com/zenixandrothenics/forbien-forgehacks-2026" target="_blank" rel="noopener noreferrer">GitHub Repository</a></li>
+            <li><a href="https://github.com/zenixandrothenics/forbien-forgehacks-2026/releases" target="_blank" rel="noopener noreferrer">Releases</a></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <span>&copy; 2026 ForBien. All rights reserved. Created by Swapnanil Dowarah.</span>
+        <span>forbien.site · Forge Hacks 2026 Submission</span>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      var toggle = document.getElementById('navToggle');
+      var links = document.getElementById('navLinks');
+      if (toggle && links) {
+        toggle.addEventListener('click', function () {
+          var isOpen = links.classList.toggle('open');
+          toggle.setAttribute('aria-expanded', String(isOpen));
+        });
+        links.querySelectorAll('a').forEach(function (anchor) {
+          anchor.addEventListener('click', function () {
+            links.classList.remove('open');
+            toggle.setAttribute('aria-expanded', 'false');
+          });
+        });
+      }
+
+      var copyBtn = document.getElementById('copyHashBtn');
+      if (copyBtn) {
+        copyBtn.addEventListener('click', function () {
+          var hash = copyBtn.getAttribute('data-hash') || '';
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(hash).then(function () {
+              copyBtn.textContent = 'Copied';
+              setTimeout(function () {
+                copyBtn.textContent = 'Copy';
+              }, 2000);
+            }).catch(function () {});
+          }
+        });
+      }
+    })();
+  </script>
 </body>
 
 </html>

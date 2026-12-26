@@ -1,268 +1,458 @@
 # ForBien
 
-> Offline Bluetooth mesh emergency communication — exchange emergency messages when internet and cellular connectivity are unavailable.
+> Offline Bluetooth Low Energy (BLE) mesh emergency communication — exchange encrypted SOS and emergency messages when internet and cellular infrastructure are unavailable.
 
-[![Built with Expo & React Native](https://img.shields.io/badge/built_with-Expo%20%2B%20React%20Native-000020?logo=expo)](https://expo.dev)
-[![Android](https://img.shields.io/badge/platform-Android-4285F4?logo=android)](https://developer.android.com)
-[![Release v1.0.0](https://img.shields.io/badge/release-v1.0.0-2ea443)](https://github.com/zenixandrothenics/forbien-network/releases/tag/v1.0.0)
-
-ForBien is an emergency-communication Android application that lets nearby devices exchange SOS and emergency messages over **Bluetooth Low Energy (BLE) mesh networking** — with no internet, no cellular service, and no cloud dependency required for device-to-device messaging. Messages are encrypted, relayed between intermediate devices, and persisted locally so they can be delivered once a path to a headquarters (HQ) node exists.
-
-## Table of contents
-
-- [The problem](#the-problem)
-- [How ForBien works](#how-forbien-works)
-- [Key features](#key-features)
-- [Technology stack](#technology-stack)
-- [Installation and usage](#installation-and-usage)
-- [Architecture and security](#architecture-and-security)
-- [Limitations](#limitations)
-- [Roadmap](#roadmap)
-- [Contributing](#contributing)
-- [Copyright and attribution](#copyright-and-attribution)
-- [Disclaimer](#disclaimer)
-- [Credits and contact](#credits-and-contact)
+**Website:** [https://forbien.site](https://forbien.site)  
+**Repository:** [https://github.com/zenixandrothenics/forbien-forgehacks-2026](https://github.com/zenixandrothenics/forbien-forgehacks-2026)  
+**Latest Android Build:** `v1.0.1` (`versionCode 2`, `arm64-v8a`, `150.7 MB`)
 
 ---
 
-## The problem
+## Table of Contents
 
-During disasters and emergencies, cellular networks and internet infrastructure are often the first things to fail — exactly when people need to call for help most. Devices in the same area may be within Bluetooth range of one another, but without a mesh layer they cannot exchange messages or route an SOS to a rescue coordination point.
-
-ForBien is intended to fill that gap: it turns nearby Android devices into an offline, store-and-forward mesh so emergency messages can hop from device to device until they reach an HQ device, even when there is no internet or cell signal.
-
-**Important:** ForBien is a supplementary emergency-communication tool. It is not a replacement for official emergency services (police, fire, ambulance, or your country's emergency number such as 911/112/999), and it does not guarantee that any message will be delivered. See [Disclaimer](#disclaimer).
+1. [ForBien Overview](#1-forbien-overview)
+2. [Problem Statement](#2-problem-statement)
+3. [Project Goals](#3-project-goals)
+4. [Main Features](#4-main-features)
+5. [BLE Mesh Communication](#5-ble-mesh-communication)
+6. [Encryption and Message-Handling Architecture](#6-encryption-and-message-handling-architecture)
+7. [ForBien AI](#7-forbien-ai)
+8. [AI Model Installation and Configuration](#8-ai-model-installation-and-configuration)
+9. [Technology Stack](#9-technology-stack)
+10. [Project Directory Structure](#10-project-directory-structure)
+11. [Development Prerequisites](#11-development-prerequisites)
+12. [Local Development Setup](#12-local-development-setup)
+13. [Android APK Build Instructions](#13-android-apk-build-instructions)
+14. [APK Installation Guide](#14-apk-installation-guide)
+15. [First-Time Application Setup](#15-first-time-application-setup)
+16. [Bluetooth and Location Permissions](#16-bluetooth-and-location-permissions)
+17. [Emergency Message Usage Guide](#17-emergency-message-usage-guide)
+18. [Emergency HQ Usage Guide](#18-emergency-hq-usage-guide)
+19. [AI Model Download / Import Instructions](#19-ai-model-download--import-instructions)
+20. [Offline Functionality Limitations](#20-offline-functionality-limitations)
+21. [Troubleshooting](#21-troubleshooting)
+22. [Known Limitations](#22-known-limitations)
+23. [Privacy and Security Considerations](#23-privacy-and-security-considerations)
+24. [Screenshots](#24-screenshots)
+25. [Links](#25-links)
+26. [Copyright and Attribution](#26-copyright-and-attribution)
 
 ---
 
-## How ForBien works
+## 1. ForBien Overview
 
-ForBien uses Bluetooth Low Energy to discover nearby devices running the ForBien app, encrypts emergency messages, and relays them peer-to-peer through intermediate devices until they reach their destination (for example, a designated FORBIEN-HQ-01 device). Messages are stored locally so they survive while waiting for a relay path or for connectivity to return.
+ForBien is an emergency-communication Android application developed for **Forge Hacks 2026**. It enables nearby compatible Android devices to exchange encrypted SOS alerts and emergency text messages over **Bluetooth Low Energy (BLE) multi-hop mesh networking** without requiring internet access, cellular signal, or cloud servers for device-to-device messaging.
+
+The repository includes:
+- **ForBien Android App** (Expo / React Native + custom native Android BLE GATT server module + `llama.rn`).
+- **ForBien HQ Web Dashboard** (`forbien-hq-web/`, Vite + React + Tailwind CSS + Leaflet + Supabase client).
+- **ForBien Public Website** (`index.html`, `styles.css`, `forbien-web/`), deployed to GitHub Pages at [https://forbien.site](https://forbien.site).
+
+> **Important Disclaimer:** ForBien is a **supplementary** emergency-communication tool. It does **not** replace official emergency services (such as `112`, `911`, or `999`) and does not guarantee message delivery. Always use official emergency channels whenever reachable.
+
+---
+
+## 2. Problem Statement
+
+During natural disasters, power outages, severe weather, or remote-area emergencies, cellular networks and internet infrastructure often become degraded or unavailable at the exact moment people need to request help. Even when multiple people are within physical Bluetooth range of one another, ordinary messaging apps cannot route messages without a working server or network connection.
+
+---
+
+## 3. Project Goals
+
+- Enable device-to-device emergency messaging over BLE when internet/cellular networks are down.
+- Support multi-hop relaying with bounded hop count (`maxHops = 5`) and duplicate-message protection.
+- Protect emergency payloads in transit with authenticated encryption (`AES-256-GCM`).
+- Persist queued messages locally (`AsyncStorage`) so they can be forwarded when a peer appears.
+- Provide optional GPS coordinate attachment and multi-gateway handoff (BLE, SMS, dialer).
+- Offer human-in-the-loop emergency triage assistance through ForBien AI with a safe offline rule-based fallback.
+- Provide an HQ review interface both on-device (`EmergencyHQ`) and via web (`forbien-hq-web`).
+
+---
+
+## 4. Main Features
+
+| Feature | Implementation Status | Source Reference |
+|---|---|---|
+| Offline emergency SOS messaging | Implemented | `src/screens/EmergencyMessageScreen.js`, `src/screens/HomeScreen.js` |
+| BLE mesh discovery & communication | Implemented (Central + Peripheral) | `src/api/meshLogic.js`, `src/api/blePeripheralNative.js`, `BleGattServerModule.java` |
+| Multi-hop relay with TTL (`maxHops = 5`) | Implemented | `src/api/meshLogic.js` |
+| MTU packet fragmentation & reassembly | Implemented | `src/api/meshLogic.js`, `src/lib/crypto.js` |
+| Store-and-forward persistent queue | Implemented | `src/api/meshLogic.js` (`AsyncStorage`) |
+| Duplicate-message deduplication cache | Implemented | `src/api/meshLogic.js` |
+| Authenticated encryption (`AES-256-GCM`) | Implemented | `src/lib/crypto.js` |
+| HQ authentication handshake (`Ed25519`) | Implemented | `src/lib/crypto.js`, `src/lib/hqKeyManager.js` |
+| GPS latitude/longitude attachment | Implemented (when available) | `expo-location` in `src/api/meshLogic.js` |
+| Multi-gateway options (BLE / SMS / Call dialer) | Implemented | `src/lib/emergencyGatewayManager.js` |
+| ForBien AI local triage (rule fallback + optional `llama.rn`) | Implemented | `src/lib/forbienAI.js`, `src/screens/ForBienAIScreen.js` |
+| On-device Emergency HQ review screen | Implemented | `src/screens/EmergencyHQ.js`, `src/lib/hqTriageStore.js` |
+| HQ Web Dashboard (Supabase + Leaflet map) | Implemented (requires Supabase config) | `forbien-hq-web/` |
+
+---
+
+## 5. BLE Mesh Communication
+
+ForBien uses a dual-role BLE design on Android:
+
+- **BLE Central (`react-native-ble-plx`)**: Scans for nearby devices advertising the ForBien mesh service UUID, connects over GATT, and writes/reads encrypted message packets.
+- **BLE Peripheral (`BleGattServerModule.java`)**: Exposes a native Android GATT server and advertises the ForBien service so other phones can discover and connect to the device.
+
+### Protocol Identifiers
+
+| Identifier | Value |
+|---|---|
+| BLE Mesh Service UUID | `6E400001-B5A3-F393-E0A9-E50E24DCCA9E` |
+| BLE Mesh Characteristic UUID | `6E400002-B5A3-F393-E0A9-E50E24DCCA9E` |
+| Default Authorized HQ Node ID | `FORBIEN-HQ-01` |
+
+### General Message Flow
 
 ```mermaid
-flowchart TD
-    A[Device A: Emergency button pressed] --> B[Create SOS packet<br/>GPS lat/long + timestamp]
-    B --> C[AES-256-GCM encryption<br/>per-packet IV + authenticated metadata]
-    C --> D[Store locally in AsyncStorage<br/>store-and-forward queue]
-    D --> E[BLE scan discovers<br/>nearby ForBien devices]
-    E --> F[Connect via GATT<br/>Service 6E400001-B5A3-F393-E0A9-E50E24DCCA9E]
-    F --> G[Fragment to MTU-safe chunks<br/>max 5 hops / TTL]
-    G --> H[Relay peer-to-peer<br/>Device B &rarr; Device C &rarr; ...]
-    H --> I{Destination reached?<br/>FORBIEN-HQ-01 or target}
-    I -->|Yes| J[Deliver + delivery state<br/>DELIVERED_TO_HQ]
-    I -->|No| H
-    J --> K[HQ inbox + incident dashboard<br/>when online: sync to Supabase]
-    K --> L[Duplicate protection:<br/>message IDs deduplicated]
+flowchart LR
+    A[User] --> B[Emergency Message<br/>AES-256-GCM + GPS]
+    B --> C[Store Locally<br/>AsyncStorage Queue]
+    C --> D[Nearby Compatible<br/>ForBien Devices]
+    D --> E[Multi-Hop BLE Relay<br/>MTU Chunks · maxHops=5]
+    E --> F[Intended Recipient / HQ<br/>Human Review]
 ```
 
-**Implemented vs. intended.** The flowchart above reflects behavior implemented in `src/api/meshLogic.js` (BLE scanning, GATT connection, AES-256-GCM encryption, MTU fragmentation, multi-hop relay with hop limit, duplicate detection, local persistence, and HQ delivery). Internet-backhaul sync to a Supabase HQ backend is part of the architecture but requires a configured Supabase instance and is only reached when connectivity returns; it is not guaranteed in every deployment.
+> Actual connectivity and relay range depend on device compatibility, Bluetooth permissions, physical proximity, obstacles, battery optimization settings, and Android OS constraints.
 
 ---
 
-## Key features
+## 6. Encryption and Message-Handling Architecture
 
-The following capabilities are implemented in the repository and verified against the source code:
+Implemented in `src/lib/crypto.js` and `src/api/meshLogic.js`:
 
-| Feature | Status | Notes |
-|---|---|---|
-| Nearby Bluetooth device discovery | Implemented | BLE scan for the ForBien mesh service UUID on Android (`src/api/meshLogic.js`). |
-| Emergency message transmission | Implemented | `createOfflineEmergencyMessage()` builds SOS packets with priority and text. |
-| Multi-hop message relaying | Implemented | `relayMessage()` / `processOutboundQueue()` forward encrypted packets between peers. |
-| Hop limit / TTL | Implemented | Default `maxHops` of 5; relay stops when the limit is reached. |
-| Duplicate-message protection | Implemented | Message IDs are deduplicated with a time-limited cache (`src/api/meshLogic.js`). |
-| Store-and-forward | Implemented | Outbound and persistent queues are saved to AsyncStorage and restored on restart. |
-| Message encryption | Implemented | AES-256-GCM with per-packet IV and authenticated associated data (`src/lib/crypto.js`). Legacy XOR packets are rejected. |
-| HQ authentication | Implemented | Ed25519-signed HQ handshake; only a provisioned FORBIEN-HQ-01 device is recognized. |
-| SOS / rescue requests | Implemented | Emergency message screen, broadcast SOS, and gateway paths (BLE, SMS, emergency call dialer). |
-| Latitude/longitude + timestamps | Implemented | GPS captured via `expo-location` and attached to each SOS packet. |
-| HQ dashboard / incident management | Implemented (web) | `forbien-hq-web`: live SOS feed, emergency map, missing persons, incident stats (Supabase-backed). |
-| Android installation | Implemented | Release APKs are built and distributed (see Installation below). |
-| Offline operation | Implemented | Core BLE mesh works with no internet; network-recovery sync to HQ runs when connectivity returns. |
-
-**What is not claimed:** background Bluetooth behaviour, delivery guarantees, delivery speed, and the end-to-end security of the internet backhaul path all depend on device hardware, OS behaviour, and the administrator's backend configuration. These are described honestly in [Limitations](#limitations).
-
-No screenshots or demo videos are currently committed to the repository, so an image gallery is intentionally omitted. Screenshots can be added under `assets/` and linked here in the future.
+- **Payload Encryption:** `AES-256-GCM` with per-packet random 12-byte IVs and authenticated associated data (AAD) covering immutable routing metadata (`id`, `sourceNodeId`, `destinationNodeId`, `type`, `ts`).
+- **Pure-JS Fallback:** Includes a pure-JS SHA-256 and AES-256-GCM implementation so encryption works consistently across Hermes/React Native and Node test environments where Web Crypto (`crypto.subtle`) may not be present.
+- **Legacy Packet Rejection:** Unauthenticated legacy XOR packets are explicitly detected and dropped (`handleLegacyXORPacket()`).
+- **Fragmentation & Reassembly:** Payloads exceeding the BLE characteristic size budget (`MAX_BLE_CHARACTERISTIC_BYTES = 244`) are split into indexed chunks and reassembled on receipt.
+- **Compression:** Dictionary-based SOS compression (`src/lib/compression.js`) reduces payload overhead where applicable.
+- **HQ Node Authentication:** Authorized HQ nodes prove identity with an `Ed25519` handshake (`@noble/ed25519` + `@noble/hashes`) against the embedded public key `AUTHORIZED_HQ_PUBLIC_KEY`. Private keys are not stored in the APK.
 
 ---
 
-## Technology stack
+## 7. ForBien AI
 
-The technologies below are those actually used in the repository, taken from `package.json`, `app.json`, the Android project, and `forbien-hq-web`.
+ForBien AI (`src/lib/forbienAI.js`, `src/screens/ForBienAIScreen.js`) assists human operators with emergency message triage. It operates in two distinct modes:
 
-**Mobile application (Android)**
+### A. Deterministic Rule-Based Fallback (Active by Default)
+- Works immediately after installation with **no model download**.
+- Uses multilingual pattern matching (`MULTILINGUAL_CATEGORY_RULES`) and language heuristics (`EN`, `ES`, `HI`, `FR`, `ZH`, `AR`, and Hindi-Latin).
+- Classifies messages into 8 defined categories: `MEDICAL`, `FIRE`, `RESCUE_TRAPPED`, `NATURAL_DISASTER`, `SECURITY_THREAT`, `INFRASTRUCTURE_HAZARD`, `MISSING_PERSON`, and `GENERAL_SOS`.
+- Suggests urgency levels: `CRITICAL`, `HIGH`, `MEDIUM`, `LOW`.
+- Explicitly separates confirmed details from missing information (e.g., missing GPS or unknown casualty count).
 
-| Layer | Technology |
-|---|---|
-| App framework | React Native 0.81.5, React 19, Expo SDK ~54 (`expo ~54.0.35`) |
-| Language | JavaScript |
-| Bluetooth LE | `react-native-ble-plx` + a custom native Android GATT server module (`BleGattServerModule.java`) for advertising/peripheral mode |
-| Local storage | `@react-native-async-storage/async-storage` |
-| Navigation | `@react-navigation/native-stack`, `@react-navigation/bottom-tabs`, `@react-navigation/native` |
-| Location/GPS | `expo-location` |
-| Network monitoring | `expo-network` |
-| Cryptography | `@noble/ed25519`, `@noble/hashes`; custom pure-JS AES-256-GCM / SHA-256 fallback (`src/lib/crypto.js`) |
-| Message compression | Custom dictionary SOS compression (`src/lib/compression.js`) |
-| Build / distribution | EAS (`eas-cli`), Gradle, GitHub Releases APK assets, GitHub Pages landing page |
+### B. Optional On-Device LLM (`llama.rn` / GGUF)
+- The APK includes prebuilt ARM64 native libraries for `llama.rn ^0.13.0` (`librnllama*.so` and `librnllama_jni*.so`).
+- **No `.gguf` model is bundled in the APK.**
+- When an operator downloads or imports a compatible `.gguf` model, ForBien attempts local on-device inference via `llama.rn` for structured extraction, summarization, classification, and multilingual analysis.
+- If no model is loaded or the runtime is unavailable, ForBien falls back automatically to the rule-based engine.
 
-**Headquarters (HQ) web dashboard**
-
-| Layer | Technology |
-|---|---|
-| Frontend | Vite, React 18, React Router, Tailwind CSS |
-| Backend / database | Supabase (`@supabase/supabase-js`), schema in `database/hq_command_system_schema.sql` |
-| Maps | Leaflet / `react-leaflet` |
-
-**Protocol identifiers (implemented)**
-
-- BLE mesh service UUID: `6E400001-B5A3-F393-E0A9-E50E24DCCA9E`
-- BLE mesh characteristic UUID: `6E400002-B5A3-F393-E0A9-E50E24DCCA9E`
-- HQ node ID: `FORBIEN-HQ-01`
+> **Human-in-the-Loop Safety Invariant:** Every AI output is marked as an **unverified suggestion for human operators**, never an independent emergency decision. Original messages and metadata are preserved verbatim, and AI never discards or dismisses an emergency report. Actual on-device LLM inference depends on device RAM/hardware and requires physical-device testing.
 
 ---
 
-## Installation and usage
+## 8. AI Model Installation and Configuration
 
-### Mobile app (Android)
+`RECOMMENDED_MODELS` in `src/lib/forbienAI.js` lists three optional models (none is pre-selected or bundled):
 
-**Prerequisites**
-- An Android device with Bluetooth and Location permissions.
-- To build from source: Node.js, Expo CLI (`npx expo`), and Android build tooling (or EAS).
+| Model ID | Name | Filename | Approx. Size | Languages |
+|---|---|---|---|---|
+| `qwen2.5-0.5b-q4` | Qwen2.5-0.5B-Instruct (Q4_K_M) | `qwen2.5-0.5b-instruct-q4_k_m.gguf` | ~491 MB | Multilingual (29+ languages) |
+| `smollm2-360m-q4` | SmolLM2-360M-Instruct (Q4_K_M) | `SmolLM2-360M-Instruct-Q4_K_M.gguf` | ~258 MB | Primarily English |
+| `smollm2-135m-q4` | SmolLM2-135M-Instruct (Q4_K_M) | `SmolLM2-135M-Instruct-Q4_K_M.gguf` | ~105 MB | Primarily English |
 
-**Clone the repository**
+Model files are stored inside the app's document directory (`models/`). See [Section 19](#19-ai-model-download--import-instructions) for usage steps.
 
-```bash
-git clone https://github.com/zenixandrothenics/forbien-network.git
-cd forbien-network
+---
+
+## 9. Technology Stack
+
+### Mobile Application (Android)
+- **Framework:** React Native `0.81.5`, React `19.1.0`, Expo SDK `~54.0.35`
+- **Navigation:** `@react-navigation/native`, `@react-navigation/native-stack`, `@react-navigation/bottom-tabs`
+- **BLE Transport:** `react-native-ble-plx ^3.2.0` + native Java `BleGattServerModule.java`
+- **Storage:** `@react-native-async-storage/async-storage`
+- **Location & Device APIs:** `expo-location`, `expo-network`, `expo-file-system`, `expo-document-picker`, `expo-image-picker`, `expo-av`
+- **Cryptography:** `@noble/ed25519`, `@noble/hashes`, pure-JS `AES-256-GCM` & `SHA-256` fallback
+- **Local AI:** `llama.rn ^0.13.0` (prebuilt `arm64-v8a` native libraries)
+
+### HQ Web Dashboard (`forbien-hq-web/`)
+- **Frontend:** Vite `5`, React `18`, React Router `6`, Tailwind CSS `3`
+- **Backend Client:** `@supabase/supabase-js` (SQL schema in `database/hq_command_system_schema.sql`)
+- **Maps:** Leaflet & `react-leaflet`
+
+### Public Website
+- Static HTML/CSS (`index.html`, `styles.css`, mirrored in `forbien-web/`), deployed via GitHub Actions (`.github/workflows/deploy.yml`) to GitHub Pages with custom domain `forbien.site`.
+
+---
+
+## 10. Project Directory Structure
+
+```text
+ForBien-ForgeHacks/
+├── App.js                          # Expo app entry point
+├── app.json                        # Expo app metadata & Android permissions
+├── package.json                    # Mobile app dependencies & test scripts
+├── index.html                      # Public website (GitHub Pages root)
+├── styles.css                      # Public website stylesheet
+├── 404.html                        # GitHub Pages redirect
+├── CNAME                           # Custom domain configuration (forbien.site)
+├── .github/workflows/deploy.yml    # GitHub Pages deployment workflow
+├── android/                        # Native Android project (Gradle, Java/Kotlin)
+│   └── app/src/main/java/com/buzzlemax/forbien/
+│       ├── BleGattServerModule.java
+│       ├── BleGattServerPackage.java
+│       ├── MainActivity.kt
+│       └── MainApplication.kt
+├── assets/                         # App icons and splash screen
+├── database/                       # Supabase SQL schema for HQ system
+│   └── hq_command_system_schema.sql
+├── forbien-hq-web/                 # Companion HQ web dashboard (Vite + React)
+├── forbien-web/                    # Local dev mirror of public website
+└── src/
+    ├── api/
+    │   ├── blePeripheralNative.js  # JS bridge to BleGattServerModule
+    │   └── meshLogic.js            # Core BLE mesh engine, routing & queue
+    ├── components/                 # Reusable UI components
+    ├── context/AppContext.js       # Global application state
+    ├── lib/
+    │   ├── compression.js          # SOS payload compression
+    │   ├── crypto.js               # AES-256-GCM, SHA-256, Ed25519 HQ auth
+    │   ├── emergencyGatewayManager.js # BLE / SMS / Call gateway coordinator
+    │   ├── forbienAI.js            # ForBien AI (llama.rn + rule fallback)
+    │   ├── hqKeyManager.js         # HQ key storage helper
+    │   ├── hqTriageStore.js        # Local triage record store
+    │   └── test-*.js               # Node verification test suites
+    ├── navigation/                 # RootNavigator & MainTabs
+    ├── screens/                    # Home, Mesh, Chat, Emergency, HQ, AI screens
+    └── theme/colors.js             # Dark tactical theme tokens
 ```
 
-**Install dependencies**
+---
+
+## 11. Development Prerequisites
+
+- **Node.js** 18+ and `npm`
+- **Java JDK 17** (required for Android Gradle builds)
+- **Android SDK** (`compileSdk 36`, `buildTools 36.0.0`, `minSdk 24`) and **NDK `27.1.12297006`**
+- Physical **64-bit ARM64 (`arm64-v8a`) Android device** running Android 7.0+ for BLE mesh and `llama.rn` testing (BLE peripheral advertising and `arm64-v8a` native libs are not fully testable on x86 emulators)
+- At least **8 GB RAM** recommended for Android builds (12 GB+ ideal)
+
+---
+
+## 12. Local Development Setup
+
+### Clone and Install Dependencies
 
 ```bash
+git clone https://github.com/zenixandrothenics/forbien-forgehacks-2026.git
+cd forbien-forgehacks-2026
 npm install
 ```
 
-**Run in development**
+### Run Unit Verification Tests
 
 ```bash
-npm start          # Expo development server
-npm run android    # Run on an attached Android device/emulator
-npm run web        # Run the mobile app on web
+npm run test:crypto
+npm run test:ble
+npm run test:mtu
+npm run test:ai
+npm run test:hq
+npm run test:auth
+npm run test:all
 ```
 
-**Install from APK**
+### Serve the Public Website Locally
 
-Release APKs are published to GitHub Releases (for example, the v1.0.0 tag). Download the APK to your Android device, open it, and install (you will need to allow installation from unknown sources). Then grant the Bluetooth and Location permissions when prompted.
+```bash
+npm run dev:web
+```
 
-### Headquarters dashboard (web)
+### Run the HQ Web Dashboard Locally (Optional)
 
-The `forbien-hq-web` directory is a separate Vite/React application that connects to a Supabase instance for live SOS monitoring and incident management.
+Requires a Supabase project configured in `forbien-hq-web/.env` (see `forbien-hq-web/.env.example`) and the schema from `database/hq_command_system_schema.sql`.
 
 ```bash
 cd forbien-hq-web
 npm install
-npm run dev        # local development (Vite)
-npm run build      # production build
+npm run dev
 ```
 
-**Configuration required:** `forbien-hq-web/src/supabaseClient.js` reads `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` from environment variables. You must supply your own Supabase project credentials (never commit them). A template is not shipped with real values; configure them per your deployment.
+---
 
-### Backend configuration and secrets
+## 13. Android APK Build Instructions
 
-The repository contains a `.env` file with Expo public Supabase configuration used by the mobile app. These values are environment-specific and must not be copied, committed, or shared. Do not extract or publish credentials from `.env`, `forbien-hq-web/.env.example`, or any native configuration files.
+The project is configured in `android/app/build.gradle` and `android/gradle.properties` with:
+- `applicationId`: `com.buzzlemax.forbien`
+- `versionCode`: `2`
+- `versionName`: `1.0.1`
+- `abiFilters`: `"arm64-v8a"`
+- `rnllamaBuildFromSource=false` (uses prebuilt ARM64 native libraries from `llama.rn 0.13.0` to avoid heavy C++ recompilation)
+
+To build a release APK safely without overloading system memory:
+
+```bash
+cd android
+./gradlew assembleRelease --max-workers=2 -PrnllamaBuildFromSource=false --no-daemon
+```
+
+> **Build Safety Tip:** Do not run `gradlew clean` or delete `.gradle`/`.cxx` caches unless necessary, and avoid running multiple Gradle builds in parallel.
+
+### Latest Verified Fresh Build Details
+
+| Property | Value |
+|---|---|
+| Output File | `android/app/build/outputs/apk/release/app-release.apk` |
+| Named Copy | `android/app/build/outputs/apk/release/ForBien-v1.0.1-arm64-v8a.apk` |
+| Package Name | `com.buzzlemax.forbien` |
+| Version | `1.0.1` (`versionCode 2`) |
+| Architecture | `arm64-v8a` (64-bit Android) |
+| Min Android | Android 7.0 (API 24) |
+| File Size | `150.7 MB` (`158,050,194 bytes`) |
+| Build Date | `2026-12-25` |
+| Bundled `.gguf` Model | None |
+| SHA-256 | `874ab86a61b32a0e31869a825757829e0020ef018f3c20108c4092567cc580c3` |
+
+*(The APK exceeds GitHub's 100 MB per-file Git limit, so it is intended to be distributed via GitHub Releases rather than committed directly to the Git branch.)*
 
 ---
 
-## Architecture and security
+## 14. APK Installation Guide
 
-### Message flow
+ForBien is **not** distributed through the Google Play Store. Install the APK directly on an `arm64-v8a` Android device:
 
-1. A user creates an emergency (SOS) message on the device. GPS latitude/longitude, altitude, accuracy, and a timestamp are captured where location permission is granted.
-2. The message is assigned a UUID, timestamped, and persisted to local AsyncStorage immediately (store-and-forward) before any transmission attempt.
-3. The payload is compressed (dictionary SOS compression) and encrypted with AES-256-GCM using a per-packet IV and authenticated associated data (message ID, source/destination node, type, timestamp).
-4. When mesh mode is enabled, the device scans BLE for nearby ForBien devices (service UUID `6E400001-...`) and, where supported, advertises itself as a connectable peripheral.
-5. Encrypted packets are fragmented to fit the negotiated BLE MTU and relayed peer-to-peer. Each relay increments the hop count; relaying stops at the configured `maxHops` (default 5).
-6. Intermediate devices do **not** decrypt payloads while forwarding; they only route the encrypted envelope.
-7. When the packet reaches its destination (e.g., FORBIEN-HQ-01), the receiving node decrypts and verifies the GCM authentication tag, records the delivery state, and stores the message in its local HQ inbox.
-8. Duplicate message IDs are detected and dropped. Stuck messages are re-forwarded on a schedule, and messages expire after 24 hours.
-9. When network connectivity returns, pending messages can be synchronized to the Supabase HQ backend.
-
-### Device roles
-
-- **FIELD / RELAY**: originate and forward messages.
-- **HQ (FORBIEN-HQ-01)**: receives and acknowledges emergency messages; assumes the HQ role only after Ed25519 cryptographic provisioning with an authorized key stored in the Android Keystore.
-
-### What the code establishes
-
-- BLE discovery, GATT connection, MTU negotiation, and fragmentation/reassembly are implemented natively on Android.
-- Encryption at rest is **not** applied to the local message queue (device-level storage is relied upon); see `ARCHITECTURE.md`.
-- Transmission uses AES-256-GCM authenticated encryption; legacy XOR packets are explicitly rejected.
-- HQ identity is verified by Ed25519 signature, not by UUID alone.
+1. Download `ForBien-v1.0.1-arm64-v8a.apk` from the [website](https://forbien.site/#download) or [GitHub Releases](https://github.com/zenixandrothenics/forbien-forgehacks-2026/releases/tag/v1.0.1).
+2. *(Recommended)* Verify the SHA-256 checksum matches `874ab86a61b32a0e31869a825757829e0020ef018f3c20108c4092567cc580c3`.
+3. Open the downloaded `.apk` file from your browser Downloads or File Manager.
+4. When Android asks, allow **Install unknown apps** for your browser or file manager.
+5. Tap **Install**, then tap **Open** once installation completes.
 
 ---
 
-## Limitations
+## 15. First-Time Application Setup
 
-Please read these carefully before relying on ForBien in any situation.
-
-- **Bluetooth range and reliability depend on hardware and environment.** Obstacles, interference, radio power, and device placement all affect whether a message reaches the next hop.
-- **Device compatibility and OS restrictions affect background Bluetooth operation.** BLE peripheral/advertising behavior varies by Android version and manufacturer; some devices may not support mesh peripheral mode.
-- **Emergency messages may fail to arrive.** Delivery depends on a chain of nearby devices being online, in range, and running ForBien with mesh enabled. There is no guaranteed delivery, no delivery receipt to the originator in all paths, and no guaranteed latency.
-- **ForBien is not production-secure or formally verified.** Encryption is implemented, but the system has not undergone an independent security audit as part of this repository. Do not treat it as a replacement for verified emergency communication infrastructure.
-- **Do not rely on ForBien as your sole means of requesting assistance.** Always retain access to official emergency services and other available communication methods.
-- Internet backhaul to Supabase requires a configured backend and valid credentials; it is optional and not part of the offline mesh path.
-
----
-
-## Roadmap
-
-The following are identified future improvements and are **not** currently implemented in the repository. No dates or release commitments are made.
-
-- Persistent local encryption of the message queue at rest.
-- Extended platform support beyond Android (e.g., iOS BLE background behaviour).
-- Delivery receipts and end-to-end acknowledgements across multiple hops.
-- Additional gateway integrations for alerting when connectivity returns.
-- Screenshots and demo assets for the repository.
+1. Launch **ForBien**.
+2. Complete the **System Gate** check screen.
+3. Grant the requested **Bluetooth** and **Location** permissions.
+4. Turn on **Bluetooth** and **Location (GPS)** in Android Quick Settings.
+5. Navigate between the four main tabs:
+   - **Tactical SOS** (`HomeScreen`): Quick SOS trigger and system status.
+   - **Offline Mesh** (`OfflineMeshChat`): BLE mesh toggle, peer discovery, and mesh messaging.
+   - **Offline Messages** (`ChatScreen`): Local message history and threads.
+   - **ForBien AI** (`ForBienAIScreen`): Local triage testing and optional GGUF model manager.
 
 ---
 
-## Contributing
+## 16. Bluetooth and Location Permissions
 
-ForBien is developed in the open. All rights are reserved by the copyright holder.
-
-Ways to contribute:
-- Inspect the source under `src/`, `android/`, and `forbien-hq-web/` and report bugs or unexpected behaviour.
-- Suggest improvements through issues or pull requests.
-- Improve documentation (this README, `ARCHITECTURE.md`, deployment guides).
-
-Do not submit pull requests that assume relicensing is permitted, and do not contribute third-party code whose terms conflict with this project's terms.
-
----
-
-## Copyright and attribution
-
-ForBien is copyright © 2026 Swapnanil Dowarah. All rights reserved.
-
-No public or open-source license is granted for this repository. No permission is granted to copy, modify, distribute, sublicense, or use the software commercially without the prior written authorization of the copyright holder. The software is provided "as is," without warranty of any kind, to the fullest extent permitted by law.
-
-**Project credit:** ForBien was created by Swapnanil Dowarah (https://github.com/zenixandrothenics). The BuzzleMax name remains in historical references and the Android package identifier.
-
-Third-party dependencies in `node_modules` are subject to their own licences and are **not** covered by this notice. Required copyright notices and attributions for those dependencies are retained in their respective packages.
+| Permission | Android Version | Why ForBien Requests It |
+|---|---|---|
+| `BLUETOOTH_SCAN` | Android 12+ | Discover nearby devices running ForBien |
+| `BLUETOOTH_CONNECT` | Android 12+ | Connect to peers over BLE GATT |
+| `BLUETOOTH_ADVERTISE` | Android 12+ | Advertise the ForBien GATT service so peers can find this device |
+| `BLUETOOTH` / `BLUETOOTH_ADMIN` | Android 7–11 | Legacy BLE scanning and connection |
+| `ACCESS_FINE_LOCATION` / `ACCESS_COARSE_LOCATION` | All supported | Required by Android for BLE scanning and attaching optional GPS coordinates to SOS messages |
+| `CAMERA` / `READ_MEDIA_IMAGES` / Storage | Optional | Profile photo selection and `.gguf` model file import |
 
 ---
 
-## Disclaimer
+## 17. Emergency Message Usage Guide
 
-ForBien is an emergency-communication project, **not** a guaranteed replacement for official emergency communication infrastructure. It does not replace police, fire, ambulance, or your country's emergency number. Messages may be delayed, lost, or undelivered depending on device proximity, battery, radio conditions, and software behaviour.
-
-Users must not rely on ForBien as their sole means of requesting assistance. Always maintain access to official emergency services and other available communication methods. The project is provided "as is," without warranty of any kind, to the fullest extent permitted by law.
+1. Open **Tactical SOS** or **Emergency Message**.
+2. Select priority / compose a short, clear emergency message describing **what happened**, **how many people need help**, and **location landmarks**.
+3. If GPS permission and signal are available, ForBien attaches latitude and longitude automatically.
+4. Submit the SOS. The message is encrypted with `AES-256-GCM`, saved to the local queue, and queued for BLE relay.
+5. Multi-gateway options (SMS handoff and Android phone dialer) are available when cellular service is reachable.
+6. Check **Emergency History** to review previously queued or sent SOS records.
 
 ---
 
-## Credits and contact
+## 18. Emergency HQ Usage Guide
 
-- Repository: https://github.com/zenixandrothenics/forbien-network
-- Issues / bug reports: https://github.com/zenixandrothenics/forbien-network/issues
-- Organisation: https://github.com/zenixandrothenics
-- Project website credit: Swapnanil Dowarah (per the project landing page)
+- **On-Device HQ (`EmergencyHQ`):** Accessible on a device provisioned with the matching authorized HQ Ed25519 key. Allows reviewing incoming mesh messages, checking triage suggestions from ForBien AI, and verifying/updating statuses manually.
+- **Web HQ Dashboard (`forbien-hq-web/`):** A separate React + Vite web app designed for online coordination with Supabase authentication, incident feed, missing-person tracking, and a Leaflet map. Requires configuring a Supabase instance and applying `database/hq_command_system_schema.sql`.
 
-No individual email addresses, additional contributors, or partnership organisations are claimed in this README. For contact, open an issue in the repository above.
+---
+
+## 19. AI Model Download / Import Instructions
+
+1. Open the **ForBien AI** tab inside the app.
+2. Confirm the current status badge:
+   - **OFFLINE FALLBACK**: No `.gguf` model loaded; rule-based triage is active.
+   - **READY**: A local `.gguf` model is loaded in memory.
+3. **Option A — Download:** Choose one of the recommended models (e.g., `Qwen2.5-0.5B-Instruct (Q4_K_M)` for multilingual triage on 4 GB+ RAM phones) and start the download while connected to Wi-Fi.
+4. **Option B — Manual Import:** Transfer a `.gguf` model file to your phone, tap **IMPORT .GGUF FILE**, select the file using the Android file picker, and load it.
+5. Enter or choose a sample emergency message to preview triage suggestions. Remember to review all AI suggestions as a human operator.
+
+---
+
+## 20. Offline Functionality Limitations
+
+- BLE mesh requires **at least one nearby compatible device** running ForBien within Bluetooth range to receive or relay a message.
+- If no other ForBien device is nearby, messages remain stored locally in the queue until a peer comes into range.
+- Online features — downloading GGUF models, syncing to Supabase, or viewing `forbien-hq-web` — require internet connectivity.
+- SMS and emergency call gateways require cellular service.
+
+---
+
+## 21. Troubleshooting
+
+| Issue | What to Try |
+|---|---|
+| **"App not installed" / incompatible APK** | Verify the device is 64-bit `arm64-v8a` running Android 7.0+. Uninstall any older ForBien build signed with a different key. |
+| **Google Play Protect warning** | Expected for sideloaded APKs outside Google Play. Confirm the SHA-256 matches the published checksum before installing. |
+| **No BLE peers discovered** | Ensure Bluetooth and Location are enabled on both devices, grant all requested permissions, and keep the app foregrounded while testing. |
+| **AI shows "OFFLINE FALLBACK"** | Normal when no `.gguf` model is loaded. Download or import a `.gguf` model in the **ForBien AI** tab if you want local LLM inference. |
+| **App slow or closes while loading a GGUF model** | Try a smaller model (`SmolLM2-135M-Instruct` ~105 MB) or close background apps to free RAM. |
+| **GPS missing from SOS** | Check Location permission and test outdoors or near a window; GPS fix can take longer indoors. |
+
+---
+
+## 22. Known Limitations
+
+- **Physical-device variance:** BLE peripheral advertising, background scanning, and battery throttling vary widely across Android OEMs.
+- **No delivery guarantee:** Opportunistic BLE mesh cannot guarantee message delivery or latency.
+- **LLM inference not verified on every device:** The APK bundles `llama.rn` ARM64 native libraries, but actual GGUF inference performance and stability require testing on physical target hardware.
+- **Debug-key signing:** Hackathon builds in `android/app/build.gradle` currently use the Android debug keystore. Production deployment requires a dedicated release signing keystore.
+- **No pre-bundled AI model:** Users must download or import a `.gguf` model separately to enable LLM mode.
+
+---
+
+## 23. Privacy and Security Considerations
+
+- Emergency message payloads transmitted over BLE are encrypted with `AES-256-GCM` and authenticated associated data.
+- ForBien does not require creating a cloud account to use offline BLE mesh messaging.
+- When ForBien AI runs locally (rule fallback or imported `.gguf` model), message text stays on the device.
+- **Production hardening note:** Replace the default pre-shared mesh key (`DEFAULT_MESH_SECRET`) and Android debug keystore before any real-world deployment. Do not commit `.env` files, private keys, or credentials to version control.
+- The public repository contains only the HQ **public** verification key (`AUTHORIZED_HQ_PUBLIC_KEY`), not the HQ private key.
+
+---
+
+## 24. Screenshots
+
+No application screenshots are currently committed to this repository. Once captured on a physical Android device, place them in `assets/screenshots/` and link them here:
+
+- _Tactical SOS Screen_ (pending)
+- _Offline BLE Mesh Screen_ (pending)
+- _ForBien AI Triage Screen_ (pending)
+- _Emergency HQ Dashboard_ (pending)
+
+---
+
+## 25. Links
+
+- **Public Website:** [https://forbien.site](https://forbien.site)
+- **GitHub Repository:** [https://github.com/zenixandrothenics/forbien-forgehacks-2026](https://github.com/zenixandrothenics/forbien-forgehacks-2026)
+- **Releases:** [https://github.com/zenixandrothenics/forbien-forgehacks-2026/releases](https://github.com/zenixandrothenics/forbien-forgehacks-2026/releases)
+
+---
+
+## 26. Copyright and Attribution
+
+Copyright © 2026 **ForBien**. All rights reserved.  
+Created by **Swapnanil Dowarah** for **Forge Hacks 2026**.
+
+No open-source license is granted by this repository. All third-party libraries and dependencies (including React Native, Expo, `react-native-ble-plx`, `llama.rn`, `@noble/ed25519`, `@noble/hashes`, Supabase JS, Leaflet, and others) remain subject to their respective licenses and notices.
