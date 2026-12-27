@@ -524,9 +524,10 @@ export function EmergencyHQ({ navigation }) {
     }
 
     const a = rec.analysis || {};
-    const ext = a.extracted || {};
+    const ext = a.reportedFacts || a.extracted || {};
     const conf = a.confirmedFields || {};
     const dup = a.duplicateAnalysis || {};
+    const reportedHazards = ext.reportedHazards || ext.hazards || [];
     const isBusy = aiBusyId === alert.id;
     const verificationStatus = rec.verification?.status || 'SUGGESTED';
     const verified = verificationStatus !== 'SUGGESTED';
@@ -540,10 +541,11 @@ export function EmergencyHQ({ navigation }) {
         <View style={styles.aiPanelHead}>
           <Text style={styles.aiPanelTitle}>AI TRIAGE · SUGGESTION ONLY</Text>
           <Text style={styles.aiSourceText}>
-            {a.analysisSource === 'local_llm' ? 'ON-DEVICE LLM' : 'OFFLINE FALLBACK'}
+            {a.analysisSource === 'local_llm' ? 'ON-DEVICE LLM' : 'RULE-BASED FALLBACK (NO LLM)'}
           </Text>
         </View>
 
+        <Text style={styles.aiSectionTitle}>INFERRED SUGGESTIONS (UNVERIFIED)</Text>
         <Text style={styles.aiSummary}>
           {a.summary || 'Emergency report received — operator review required.'}
         </Text>
@@ -562,22 +564,40 @@ export function EmergencyHQ({ navigation }) {
           <Text style={styles.aiMetaLabel}>Detected language</Text>
           <Text style={styles.aiMetaVal}>{a.detectedLanguage || 'unknown'}</Text>
         </View>
+        {a.sourceMessageId ? (
+          <View style={styles.aiMetaRow}>
+            <Text style={styles.aiMetaLabel}>Source message ID</Text>
+            <Text style={styles.aiMetaVal}>{a.sourceMessageId}</Text>
+          </View>
+        ) : null}
 
-        <Text style={styles.aiSectionTitle}>EXTRACTED INFORMATION</Text>
+        <Text style={styles.aiSectionTitle}>REPORTED FACTS (FROM MESSAGE)</Text>
         <View style={styles.aiMetaRow}>
           <Text style={styles.aiMetaLabel}>People affected</Text>
           <Text style={styles.aiMetaVal}>{ext.peopleAffected || 'Not specified'}</Text>
         </View>
         <View style={styles.aiMetaRow}>
-          <Text style={styles.aiMetaLabel}>Injured / trapped</Text>
+          <Text style={styles.aiMetaLabel}>Trapped</Text>
           <Text style={styles.aiMetaVal}>
-            {ext.injuredOrTrapped === true ? 'Yes' : ext.injuredOrTrapped === false ? 'No' : 'Unknown'}
+            {ext.trapped === true ? 'Yes' : ext.trapped === false ? 'No' : 'Unknown'}
           </Text>
         </View>
         <View style={styles.aiMetaRow}>
-          <Text style={styles.aiMetaLabel}>Hazards</Text>
+          <Text style={styles.aiMetaLabel}>Injured</Text>
           <Text style={styles.aiMetaVal}>
-            {ext.hazards && ext.hazards.length ? ext.hazards.join(', ') : 'None reported'}
+            {ext.injured === true ? 'Yes' : ext.injured === false ? 'No' : 'Unknown'}
+          </Text>
+        </View>
+        <View style={styles.aiMetaRow}>
+          <Text style={styles.aiMetaLabel}>Reported hazard</Text>
+          <Text style={styles.aiMetaVal}>
+            {reportedHazards.length ? reportedHazards.join(', ') : 'None reported'}
+          </Text>
+        </View>
+        <View style={styles.aiMetaRow}>
+          <Text style={styles.aiMetaLabel}>Confirmed fire</Text>
+          <Text style={styles.aiMetaVal}>
+            {ext.confirmedFire === true ? 'Yes' : ext.confirmedFire === false ? 'No' : 'No / Unconfirmed'}
           </Text>
         </View>
         <View style={styles.aiMetaRow}>

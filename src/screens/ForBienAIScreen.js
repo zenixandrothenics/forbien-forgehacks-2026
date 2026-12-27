@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -18,14 +18,12 @@ import {
   MODEL_STATES,
   RECOMMENDED_MODELS,
   analyzeEmergencyMessage,
-  autoLoadSavedModel,
   deleteLocalModel,
   downloadRecommendedModel,
   getModelStatus,
   importLocalModelFromPicker,
   loadLocalModel,
   scanLocalModels,
-  subscribeModelStatus,
   unloadModel,
 } from '../lib/forbienAI';
 import {
@@ -33,6 +31,171 @@ import {
   getTriageSummaryStats,
   loadTriageRecords,
 } from '../lib/hqTriageStore';
+
+/**
+ * Detect conversational intent from user input.
+ * Returns a labeled intent and any extracted entities.
+ */
+function detectConversationalIntent(text) {
+  if (!text) return { intent: 'unknown', entities: {} };
+
+  const t = text.trim().toLowerCase();
+
+  // Greetings
+  if (/^(hi|hello|hey|hola|namaste|bonjour)\b/.test(t)) {
+    return { intent: 'greeting', entities: {} };
+  }
+
+  // Identity questions
+  if (/\b(who are you|what is for bien|what's for bien|explain yourself)\b/.test(t)) {
+    return { intent: 'identity', entities: {} };
+  }
+
+  // Questions about received reports / summaries
+  if (/\b(how many|how much|summary|summarize|reports|messages|what reports|what did|what messages)\b/.test(t)) {
+    return { intent: 'reportSummary', entities: {} };
+  }
+
+  // Emergency report analysis (explicit emergency keywords)
+  if (
+    /\b(trapped|rescue|help|sos|emergency|fire|bleeding|injured|burning|flood|earthquake|attack|missing)\b/.test(t) ||
+    /\b(fasa|bachao|madad|madadgar|ayuda|socorro)\b/.test(t)
+  ) {
+    return { intent: 'emergencyReport', entities: {} };
+  }
+
+  // Clarification/very short text
+  if (t.length <= 3) {
+    return { intent: 'shortText', entities: {} };
+  }
+
+  return { intent: 'unknown', entities: {} };
+}
+
+/**
+ * Build a conversational response based on intent and the real received messages.
+ * Never invents emergency details; reports when nothing matches.
+ */
+function buildConversationalResponse(intent, text, messages) {
+  switch (intent.intent) {
+    case 'greeting': {
+      return {
+        response:
+          "Hello. I'm ForBien AI. I can help organize received emergency reports and answer questions about available messages.",
+        type: 'conversational',
+      };
+    }
+
+    case 'identity': {
+      return {
+        response:
+          'I am ForBien AI, an offline emergency triage assistant for HQ operators. I read the BLE mesh messages already received on this device, extract only what those reports state, and help operators spot duplicates, conflicts, and missing information. Every classification is a suggestion until an HQ operator confirms it. I run 100% offline on-device using a local language model, or a deterministic rule fallback when no model is loaded.',
+        type: 'conversational',
+      };
+    }
+
+    case 'reportSummary': {
+      if (!messages || messages.length === 0) {
+        return {
+          response: 'No matching information was found in the received messages.',
+          type: 'conversational',
+        };
+      }
+      const shown = messages.slice(0, 10).map((m, i) => {
+        const time = m.ts ? new Date(m.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'unknown time';
+        const from = m.sourceNodeId || 'unknown node';
+        return `${i + 1}. "${m.text}" — ${from}, ${time} (id ${m.id})`;
+      });
+      const header = `Found ${messages.length} received ${messages.length === 1 ? 'message' : 'messages'}:`;
+      const more = messages.length > 10 ? `\n…and ${messages.length - 10} more.` : '';
+      return {
+        response: `${header}\n${shown.join('\n')}${more}`,
+        type: 'conversational',
+      };
+    }
+
+    case 'shortText': {
+      return {
+        response:
+          'I did not catch that. Could you provide more details about the emergency, or ask me to search the received messages?',
+        type: 'conversational',
+      };
+    }
+
+    case 'unknown':
+    default: {
+      if (!text || text.trim().length === 0) {
+        return {
+          response:
+            'I did not receive any text. Please type a greeting, a question about received messages, or an emergency report to analyze.',
+          type: 'conversational',
+        };
+      }
+      return {
+        response:
+          "I'm not sure how to interpret that. I can help organize received emergency reports, answer questions about available messages, or analyze a new emergency report. What would you like to do?",
+        type: 'conversational',
+      };
+    }
+  }
+}
+
+/**
+ * Format an analysis result for display, attaching source evidence (message IDs)
+ * and separating confirmed facts from missing information.
+ */
+function formatAnalysisForDisplay(analysis, messages) {
+  const a = analysis || {};
+  const ext = a.extracted || {};
+  const conf = a.confirmedFields || {};
+  const rf = a.reportedFacts || {};
+  const dup = a.duplicateAnalysis || {};
+
+  // Build source reference list
+  const sourceRefs = [];
+  if (a.sourceMessageId) {
+    sourceRefs.push(`Source message ID: ${a.sourceMessageId}`);
+  }
+  if (Array.isArray(a.sourceMessageIds) && a.sourceMessageIds.length > 0) {
+    sourceRefs.push(`Source message IDs: ${a.sourceMessageIds.join(', ')}`);
+  }
+
+  // Find the original message text for reference
+  let sourceTextRef = '';
+  if (a.sourceMessageId && Array.isArray(messages)) {
+    const msg = messages.find((m) => m && m.id === a.sourceMessageId);
+    if (msg) {
+      sourceTextRef = `Original text: "${msg.text}"`;
+    }
+  }
+
+  const hazards = (rf.reportedHazards && rf.reportedHazards.length ? rf.reportedHazards : ext.hazards) || [];
+
+  return {
+    displayCategory: a.categoryLabel || a.category || 'Unknown',
+    displayUrgency: a.urgency || 'Unknown',
+    displayLanguage: a.detectedLanguage || 'unknown',
+    summary: a.summary || 'Emergency report received — operator review required.',
+    peopleAffectedDisplay: rf.peopleAffected || ext.peopleAffected || 'Not specified',
+    injuredOrTrappedDisplay:
+      ext.injuredOrTrapped === true ? 'Yes' : ext.injuredOrTrapped === false ? 'No' : 'Unknown',
+    hazardsDisplay: hazards.length ? hazards.join(', ') : 'None reported',
+    requestedAidDisplay:
+      ext.requestedAid && ext.requestedAid.length ? ext.requestedAid.join(', ') : 'Not specified',
+    hasGps: !!conf.hasGpsCoordinates,
+    gpsDisplay: conf.hasGpsCoordinates
+      ? `${Number(conf.latitude).toFixed(5)}, ${Number(conf.longitude).toFixed(5)}`
+      : null,
+    hasTextClue: !!conf.hasTextLocationClue,
+    textClueDisplay: ext.locationCluesFromText || null,
+    missingFields: a.missingFields || [],
+    isSuggestionOnly: a.safety?.isSuggestionOnly === true,
+    analysisSource: a.analysisSource || null,
+    sourceEvidence: sourceRefs.join(' | '),
+    originalTextRef: sourceTextRef,
+    dup,
+  };
+}
 
 const SAMPLE_PROMPTS = [
   {
@@ -188,13 +351,44 @@ export function ForBienAIScreen({ navigation }) {
       Alert.alert('Message Required', 'Enter or pick a sample emergency message to analyze.');
       return;
     }
+
+    // Conversational intents never produce emergency analysis or incidents.
+    const intent = detectConversationalIntent(trimmed);
+    if (intent.intent === 'greeting' || intent.intent === 'identity' || intent.intent === 'shortText') {
+      const response = buildConversationalResponse(intent, trimmed, hqMessages);
+      setLastResult({
+        mode: 'conversation',
+        response: response.response,
+        analysis: null,
+        warning: null,
+        latencyMs: null,
+        sourceMessages: hqMessages,
+      });
+      return;
+    }
+
+    if (intent.intent === 'reportSummary') {
+      const response = buildConversationalResponse(intent, trimmed, hqMessages);
+      setLastResult({
+        mode: 'conversation',
+        response: response.response,
+        analysis: null,
+        warning: null,
+        latencyMs: null,
+        sourceMessages: hqMessages,
+      });
+      return;
+    }
+
+    // Emergency report analysis (grounded in the received-message store for duplicates).
     setAnalyzing(true);
     try {
       const sampleMessage = {
-        id: `SIM-${Date.now()}`,
+        id: `conv-${Date.now()}`,
         text: trimmed,
         ts: Date.now(),
-        sourceNodeId: 'LOCAL-PREVIEW',
+        sourceNodeId: 'CONVERSATIONAL',
+        destinationNodeId: 'FORBIEN-HQ-01',
         meta: includeSampleGps
           ? {
               message: trimmed,
@@ -208,7 +402,24 @@ export function ForBienAIScreen({ navigation }) {
             },
       };
       const res = await analyzeEmergencyMessage(sampleMessage, hqMessages);
-      setLastResult(res);
+      setLastResult({
+        mode: 'analysis',
+        response: null,
+        analysis: res.analysis || null,
+        warning: res.warning || null,
+        latencyMs: res.latencyMs,
+        sourceMessages: hqMessages,
+      });
+    } catch (err) {
+      console.error('[AI Analysis Error]', err);
+      setLastResult({
+        mode: 'error',
+        response: 'Failed to analyze emergency message. Please try again.',
+        analysis: null,
+        warning: null,
+        latencyMs: null,
+        sourceMessages: hqMessages,
+      });
     } finally {
       setAnalyzing(false);
     }
@@ -229,10 +440,9 @@ export function ForBienAIScreen({ navigation }) {
     ? colors.warning
     : colors.warning;
 
-  const a = lastResult?.analysis;
-  const ext = a?.extracted || {};
-  const conf = a?.confirmedFields || {};
-  const dup = a?.duplicateAnalysis || {};
+  const a = lastResult?.mode === 'analysis' ? lastResult.analysis : null;
+  const formatted = formatAnalysisForDisplay(a, hqMessages);
+  const dup = formatted.dup || {};
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
@@ -244,7 +454,7 @@ export function ForBienAIScreen({ navigation }) {
           </View>
           <View style={[styles.badge, { borderColor: statusColor }]}>
             <Text style={[styles.badgeText, { color: statusColor }]}>
-              {isLLMReady ? 'LOCAL LLM READY' : 'OFFLINE FALLBACK'}
+              {isLLMReady ? 'LOCAL LLM READY' : 'RULE-BASED FALLBACK'}
             </Text>
           </View>
         </View>
@@ -297,7 +507,7 @@ export function ForBienAIScreen({ navigation }) {
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Local AI Triage Tester</Text>
           <Text style={styles.helperText}>
-            Test classification, structured extraction, summarization, multilingual understanding, and duplicate detection offline.
+            Ask about received messages (e.g. &quot;how many reports?&quot;) or type an emergency report to analyze. Classification, extraction, summarization, and duplicate detection run offline.
           </Text>
 
           <View style={styles.chipsWrap}>
@@ -318,7 +528,7 @@ export function ForBienAIScreen({ navigation }) {
           <TextInput
             value={draftText}
             onChangeText={setDraftText}
-            placeholder="Type an emergency message in English, Spanish, Hindi, Arabic, French..."
+            placeholder="Type a greeting, a question about received messages, or an emergency report..."
             placeholderTextColor={colors.silverDim}
             style={styles.textInput}
             multiline
@@ -347,80 +557,106 @@ export function ForBienAIScreen({ navigation }) {
             )}
           </Pressable>
 
-          {a ? (
+          {lastResult ? (
             <View style={styles.resultBox}>
               <View style={styles.resultHead}>
-                <Text style={styles.resultTag}>SUGGESTION ONLY · UNVERIFIED</Text>
+                <Text style={styles.resultTag}>
+                  {lastResult.mode === 'analysis' ? 'SUGGESTION ONLY · UNVERIFIED' : 'CONVERSATIONAL'}
+                </Text>
                 <Text style={styles.resultMeta}>
-                  {a.analysisSource === 'local_llm' ? 'ON-DEVICE LLM' : 'OFFLINE FALLBACK'} · {lastResult.latencyMs}ms
+                  {lastResult.mode === 'analysis'
+                    ? `${formatted.analysisSource === 'local_llm' ? 'ON-DEVICE LLM' : 'RULE-BASED FALLBACK'}${lastResult.latencyMs != null ? ` · ${lastResult.latencyMs}ms` : ''}`
+                    : 'Rule-based assistant'}
                 </Text>
               </View>
 
-              {lastResult.warning ? (
-                <Text style={styles.warningLine}>{lastResult.warning}</Text>
+              {lastResult.mode === 'error' ? (
+                <Text style={styles.warningLine}>{lastResult.response}</Text>
               ) : null}
 
-              <Text style={styles.summaryText}>{a.summary}</Text>
-
-              <View style={styles.row}>
-                <Text style={styles.rowLbl}>Suggested Category</Text>
-                <Text style={styles.rowVal}>{a.categoryLabel} ({a.category})</Text>
-              </View>
-              <View style={styles.row}>
-                <Text style={styles.rowLbl}>Suggested Urgency</Text>
-                <Text style={[styles.rowVal, a.urgency === 'CRITICAL' && { color: colors.neonRed }]}>
-                  {a.urgency}
-                </Text>
-              </View>
-              <View style={styles.row}>
-                <Text style={styles.rowLbl}>Detected Language</Text>
-                <Text style={styles.rowVal}>{a.detectedLanguage}</Text>
-              </View>
-
-              <Text style={styles.subHeader}>EXTRACTED DETAILS</Text>
-              <View style={styles.row}>
-                <Text style={styles.rowLbl}>People Affected</Text>
-                <Text style={styles.rowVal}>{ext.peopleAffected || 'Not specified'}</Text>
-              </View>
-              <View style={styles.row}>
-                <Text style={styles.rowLbl}>Injured / Trapped</Text>
-                <Text style={styles.rowVal}>
-                  {ext.injuredOrTrapped === true ? 'Yes' : ext.injuredOrTrapped === false ? 'No' : 'Unknown'}
-                </Text>
-              </View>
-              <View style={styles.row}>
-                <Text style={styles.rowLbl}>Hazards</Text>
-                <Text style={styles.rowVal}>
-                  {ext.hazards && ext.hazards.length ? ext.hazards.join(', ') : 'None identified'}
-                </Text>
-              </View>
-              <View style={styles.row}>
-                <Text style={styles.rowLbl}>Requested Aid</Text>
-                <Text style={styles.rowVal}>
-                  {ext.requestedAid && ext.requestedAid.length ? ext.requestedAid.join(', ') : 'Not specified'}
-                </Text>
-              </View>
-
-              <Text style={styles.subHeader}>CONFIRMED VS MISSING INFO</Text>
-              <Text style={conf.hasGpsCoordinates ? styles.confirmedLine : styles.missingLine}>
-                {conf.hasGpsCoordinates
-                  ? `Confirmed GPS: ${Number(conf.latitude).toFixed(4)}, ${Number(conf.longitude).toFixed(4)}`
-                  : 'Missing: GPS coordinates unavailable (never invented)'}
-              </Text>
-              <Text style={conf.hasTextLocationClue ? styles.confirmedLine : styles.missingLine}>
-                {conf.hasTextLocationClue
-                  ? `Confirmed Text Clue: ${ext.locationCluesFromText}`
-                  : 'Missing: No location clue in message text'}
-              </Text>
-              {a.missingFields && a.missingFields.length > 0 ? (
-                <Text style={styles.missingLine}>Missing fields: {a.missingFields.join(', ')}</Text>
+              {lastResult.mode === 'conversation' ? (
+                <Text style={styles.summaryText}>{lastResult.response}</Text>
               ) : null}
 
-              {dup.isPotentialDuplicate ? (
-                <View style={styles.dupBox}>
-                  <Text style={styles.dupTitle}>POTENTIAL DUPLICATE DETECTED</Text>
-                  <Text style={styles.dupText}>{dup.reason}</Text>
-                </View>
+              {lastResult.mode === 'analysis' && a ? (
+                <>
+                  {lastResult.warning ? (
+                    <Text style={styles.warningLine}>{lastResult.warning}</Text>
+                  ) : null}
+
+                  <Text style={styles.subHeader}>INFERRED SUGGESTIONS (UNVERIFIED)</Text>
+                  <Text style={styles.summaryText}>{formatted.summary}</Text>
+
+                  <View style={styles.row}>
+                    <Text style={styles.rowLbl}>Suggested Category</Text>
+                    <Text style={styles.rowVal}>{formatted.displayCategory}</Text>
+                  </View>
+                  <View style={styles.row}>
+                    <Text style={styles.rowLbl}>Suggested Urgency</Text>
+                    <Text
+                      style={[
+                        styles.rowVal,
+                        formatted.displayUrgency === 'CRITICAL' && { color: colors.neonRed },
+                      ]}
+                    >
+                      {formatted.displayUrgency}
+                    </Text>
+                  </View>
+                  <View style={styles.row}>
+                    <Text style={styles.rowLbl}>Detected Language</Text>
+                    <Text style={styles.rowVal}>{formatted.displayLanguage}</Text>
+                  </View>
+
+                  <Text style={styles.subHeader}>REPORTED FACTS (FROM MESSAGE)</Text>
+                  <View style={styles.row}>
+                    <Text style={styles.rowLbl}>People Affected</Text>
+                    <Text style={styles.rowVal}>{formatted.peopleAffectedDisplay}</Text>
+                  </View>
+                  <View style={styles.row}>
+                    <Text style={styles.rowLbl}>Injured / Trapped</Text>
+                    <Text style={styles.rowVal}>{formatted.injuredOrTrappedDisplay}</Text>
+                  </View>
+                  <View style={styles.row}>
+                    <Text style={styles.rowLbl}>Hazards</Text>
+                    <Text style={styles.rowVal}>{formatted.hazardsDisplay}</Text>
+                  </View>
+                  <View style={styles.row}>
+                    <Text style={styles.rowLbl}>Requested Aid</Text>
+                    <Text style={styles.rowVal}>{formatted.requestedAidDisplay}</Text>
+                  </View>
+
+                  <Text style={styles.subHeader}>CONFIRMED VS MISSING INFO</Text>
+                  <Text style={formatted.hasGps ? styles.confirmedLine : styles.missingLine}>
+                    {formatted.hasGps
+                      ? `Confirmed GPS: ${formatted.gpsDisplay}`
+                      : 'Missing: GPS coordinates unavailable (never invented)'}
+                  </Text>
+                  <Text style={formatted.hasTextClue ? styles.confirmedLine : styles.missingLine}>
+                    {formatted.hasTextClue
+                      ? `Confirmed Text Clue: ${formatted.textClueDisplay}`
+                      : 'Missing: No location clue in message text'}
+                  </Text>
+                  {formatted.missingFields.length > 0 ? (
+                    <Text style={styles.missingLine}>
+                      Missing fields: {formatted.missingFields.join(', ')}
+                    </Text>
+                  ) : null}
+
+                  {formatted.sourceEvidence ? (
+                    <Text style={styles.missingLine}>{formatted.sourceEvidence}</Text>
+                  ) : null}
+                  {formatted.originalTextRef ? (
+                    <Text style={styles.missingLine}>{formatted.originalTextRef}</Text>
+                  ) : null}
+
+                  {dup.isPotentialDuplicate ? (
+                    <View style={styles.dupBox}>
+                      <Text style={styles.dupTitle}>POTENTIAL DUPLICATE DETECTED</Text>
+                      <Text style={styles.dupText}>{dup.reason}</Text>
+                      <Text style={styles.dupText}>Not dismissed — operator must decide.</Text>
+                    </View>
+                  ) : null}
+                </>
               ) : null}
             </View>
           ) : null}
@@ -715,4 +951,3 @@ const styles = StyleSheet.create({
   },
   ghostBtnText: { color: colors.silver, fontSize: 11, fontWeight: '800', letterSpacing: 0.8 },
 });
-

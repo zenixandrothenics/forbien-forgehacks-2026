@@ -978,6 +978,33 @@ export function sanitizeAndEnforceSafety(
     verifiedPeopleAffected = null;
   }
 
+  const hazardsList = Array.isArray(rawAnalysis?.hazards)
+    ? rawAnalysis.hazards.filter((h) => typeof h === 'string' && h.trim()).slice(0, 5)
+    : [];
+  const requestedAidList = Array.isArray(rawAnalysis?.requestedAid)
+    ? rawAnalysis.requestedAid.filter((a) => typeof a === 'string' && a.trim()).slice(0, 5)
+    : [];
+
+  // Grounded "reported facts": deterministic extraction taken straight from the
+  // message text so operators can distinguish what a report actually states from
+  // what the AI merely infers. Each value is null when the message does not mention
+  // it, and is never invented or read from LLM guesswork.
+  const trappedReported = /\b(trapped|buried|stuck|pinned|under rubble|stranded|atrapad|encerrad[oa]|coinc[eé]|फंसे|फंसा|محاصر)\b/i.test(
+    rawText
+  )
+    ? true
+    : null;
+  const injuredReported = /\b(injured|injury|wounded|bleeding|unconscious|fracture|burn|hurt|sangrando|herid[oa]|bless[eé]|ghayal|khoon|घायल|जख्मी|جريح|نزيف)\b/i.test(
+    rawText
+  )
+    ? true
+    : null;
+  const fireReported = /\b(fire|flames|burning|smoke|wildfire|explosion|blast|exploded|fuego|incendio|llamas|humo|feu|incendie|aag|dhuan|dhamaka|आग|धुआं|حريق|نار|دخان|انفجار)\b/i.test(
+    rawText
+  )
+    ? true
+    : null;
+
   const missingFields = [];
   if (!hasGps) missingFields.push('GPS coordinates');
   if (!verifiedTextClue && !hasGps) missingFields.push('Location description');
@@ -1008,13 +1035,18 @@ export function sanitizeAndEnforceSafety(
       peopleAffected: verifiedPeopleAffected,
       injuredOrTrapped:
         typeof rawAnalysis?.injuredOrTrapped === 'boolean' ? rawAnalysis.injuredOrTrapped : null,
-      hazards: Array.isArray(rawAnalysis?.hazards)
-        ? rawAnalysis.hazards.filter((h) => typeof h === 'string' && h.trim()).slice(0, 5)
-        : [],
-      requestedAid: Array.isArray(rawAnalysis?.requestedAid)
-        ? rawAnalysis.requestedAid.filter((a) => typeof a === 'string' && a.trim()).slice(0, 5)
-        : [],
+      hazards: hazardsList,
+      requestedAid: requestedAidList,
       locationCluesFromText: verifiedTextClue,
+    },
+    sourceMessageId: messageObj?.id || null,
+    sourceMessageIds: messageObj?.id ? [messageObj.id] : [],
+    reportedFacts: {
+      peopleAffected: verifiedPeopleAffected,
+      trapped: trappedReported,
+      injured: injuredReported,
+      reportedHazards: hazardsList,
+      confirmedFire: fireReported,
     },
     confirmedFields: {
       hasGpsCoordinates: hasGps,

@@ -92,8 +92,8 @@ android {
         applicationId 'com.buzzlemax.forbien'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 2
-        versionName "1.0.1"
+        versionCode 3
+        versionName "1.0.2"
 
         // Physical devices only — exclude emulator-only x86/x86_64 ABIs to keep APK under 100 MB.
         // arm64-v8a only: llama.rn ships prebuilt native libraries for 64-bit ABIs exclusively
